@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       video_url:
-        description: 'YouTube URL / Google Drive Link / Direct MP4'
+        description: 'YouTube / Google Drive / Telegram (t.me/...) / Direct MP4 Link'
         required: true
         type: string
       clip_type:
@@ -127,8 +127,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji fonts-dejavu-core
-          pip install -q -U pillow gdown "yt-dlp[default]"
-          pip install -q faster-whisper || true
+          pip install -q -U pillow gdown telethon "yt-dlp[default]"
+          pip install -q cryptg faster-whisper || true
           mkdir -p ~/.config/yt-dlp
           printf -- "--js-runtimes node\n--remote-components ejs:github\n" > ~/.config/yt-dlp/config
 
@@ -145,6 +145,10 @@ jobs:
           ASPECT_MODE: ${{ inputs.aspect_mode }}
           FACE_ZOOM: ${{ inputs.face_zoom }}
           YT_COOKIES: ${{ secrets.YT_COOKIES }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_SESSION: ${{ secrets.TG_SESSION }}
         run: python3 render.py
 
       - name: Upload Finished Clips ZIP
