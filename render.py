@@ -1,4 +1,4 @@
-import os, re, glob, json, math, array, subprocess, urllib.request
+import os, re, glob, json, math, array, asyncio, subprocess, urllib.request
 from PIL import Image, ImageDraw, ImageFont
 
 OUT_DIR = "exports"
@@ -15,12 +15,72 @@ def parse_ts(t):
     p = [float(x) for x in t.split(":")]
     return p[0] * 3600 + p[1] * 60 + p[2] if len(p) == 3 else (p[0] * 60 + p[1] if len(p) == 2 else p[0])
 
+def parse_tg_url(url):
+    clean = url.strip().split("?", 1)[0].rstrip("/")
+    m_priv = re.search(r"(?:t\.me|telegram\.me)/c/(\d+)(?:/\d+)?/(\d+)$", clean)
+    if m_priv:
+        return int("-100" + m_priv.group(1)), int(m_priv.group(2)), True
+    m_pub = re.search(r"(?:t\.me|telegram\.me)/(?:s/)?([A-Za-z0-9_]{3,})(?:/\d+)?/(\d+)$", clean)
+    if m_pub:
+        return m_pub.group(1), int(m_pub.group(2)), False
+    raise RuntimeError("Invalid Telegram link. Post var Copy Link dabun link taka (e.g. https://t.me/channelname/123).")
+
+def download_telegram(url, out):
+    api_id = os.environ.get("TG_API_ID", "").strip()
+    api_hash = os.environ.get("TG_API_HASH", "").strip()
+    bot_token = os.environ.get("TG_BOT_TOKEN", "").strip()
+    session_str = os.environ.get("TG_SESSION", "").strip()
+
+    if not (api_id and api_hash):
+        raise RuntimeError("TG_API_ID ani TG_API_HASH missing! GitHub Secrets madhe add kara.")
+    if not (bot_token or session_str):
+        raise RuntimeError("TG_BOT_TOKEN missing! GitHub Secrets madhe TG_BOT_TOKEN add kara.")
+
+    chat_ref, msg_id, is_private = parse_tg_url(url)
+    from telethon import TelegramClient
+    from telethon.sessions import StringSession, MemorySession
+
+    async def _dl():
+        if bot_token:
+            if is_private:
+                raise RuntimeError(
+                    "Bot mode madhe private /c/ link chalat nahi. Tumchya storage channel la ek random Public link dya (e.g. t.me/rc_vault_9482), bot la Admin kara, ani ti link paste kara."
+                )
+            client = TelegramClient(MemorySession(), int(api_id), api_hash)
+            await client.start(bot_token=bot_token)
+            try:
+                entity = await client.get_entity(chat_ref)
+                msg = await client.get_messages(entity, ids=msg_id)
+                if not msg or not msg.media:
+                    raise RuntimeError("Video sapadla nahi! Tumcha Bot tya channel madhe Admin aahe ka te check kara.")
+                print(f"Downloading via Bot from @{chat_ref} (msg {msg_id})...")
+                await client.download_media(msg, file=out)
+            finally:
+                await client.disconnect()
+        else:
+            async with TelegramClient(StringSession(session_str), int(api_id), api_hash) as client:
+                if is_private:
+                    await client.get_dialogs()
+                try:
+                    msg = await client.get_messages(chat_ref, ids=msg_id)
+                except ValueError:
+                    await client.get_dialogs()
+                    msg = await client.get_messages(chat_ref, ids=msg_id)
+                if not msg or not msg.media:
+                    raise RuntimeError("Telegram post madhe video sapadla nahi.")
+                print(f"Downloading via Session from {chat_ref} (msg {msg_id})...")
+                await client.download_media(msg, file=out)
+
+    asyncio.run(_dl())
+
 def download_source(url):
     out, url = "source.mp4", url.strip()
     for f in [out] + glob.glob("source.*.vtt"):
         if os.path.isfile(f):
             os.remove(f)
-    if "drive.google.com" in url:
+    if "t.me/" in url or "telegram.me/" in url:
+        download_telegram(url, out)
+    elif "drive.google.com" in url:
         subprocess.run(["gdown", "--fuzzy", "-O", out, url], check=True)
     elif "youtu.be" in url or "youtube.com" in url:
         ck = os.environ.get("YT_COOKIES", "").strip()
@@ -652,60 +712,4 @@ def main():
     clips_raw = os.environ.get("CLIPS", "")
     cap_def = os.environ.get("CAPTION", "auto").strip()
     wm = os.environ.get("WATERMARK", "")
-    em_style = os.environ.get("EMOJI_STYLE", "ios").strip().lower()
-    am = os.environ.get("ASPECT_MODE", "1:1")
-    fz = os.environ.get("FACE_ZOOM", "0.84 (Default)")
-
-    src = download_source(url)
-    vw, vh, total_dur, has_audio = probe_info(src)
-    vtt_cues = load_vtt_subtitles()
-    dur_map = {"30 sec": 30.0, "45 sec": 45.0, "1 min": 60.0, "2 min": 120.0}
-    jobs = []
-
-    auto_cap_mode = cap_def.lower() in ("", "auto")
-    no_cap_mode = cap_def.lower() in ("off", "none")
-
-    if ctype == "manual":
-        for i, item in enumerate([x.strip() for x in clips_raw.split(";") if x.strip()], 1):
-            p = [s.strip() for s in item.split("|", 1)]
-            cap = p[1].replace("{part}", str(i)) if len(p) > 1 else ("__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i))))
-            t0, t1 = p[0].split("-", 1)
-            jobs.append((parse_ts(t0), parse_ts(t1), None, cap, {}))
-    elif ctype in ("viral_hook", "teaser_hook", "comedy", "punchline", "serious"):
-        dynamic_only = craw in ("best hooks only", "all")
-        max_cnt = 30 if dynamic_only else max(1, min(30, int(re.sub(r"\D", "", craw) or "15")))
-        plen = dur_map.get(clen, 45.0)
-        picked = select_smart_clips(src, total_dur, ctype, plen, max_cnt, dynamic_only)
-        for i, (st, en, ts, meta) in enumerate(picked, 1):
-            cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i)))
-            jobs.append((st, en, ts, cap, meta))
-    else:
-        if clen in dur_map:
-            plen = dur_map[clen]
-            max_cnt = 999 if craw in ("all", "best hooks only") else max(1, min(30, int(re.sub(r"\D", "", craw) or "20")))
-            for i in range(max_cnt):
-                st = i * plen
-                if st >= total_dur - 2.0:
-                    break
-                en = min(total_dur, st + plen)
-                if (en - st) < 2.0 and i > 0:
-                    break
-                cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i + 1)))
-                jobs.append((st, en, None, cap, {}))
-        else:
-            cnt = 20 if craw in ("all", "best hooks only") else max(1, min(30, int(re.sub(r"\D", "", craw) or "20")))
-            plen = total_dur / cnt
-            for i in range(cnt):
-                cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i + 1)))
-                jobs.append((i * plen, total_dur if i == cnt - 1 else (i + 1) * plen, None, cap, {}))
-
-    tag = ctype if ctype in ("viral_hook", "teaser_hook", "comedy", "punchline", "serious") else "part"
-    used_hooks = set()
-    for i, (st, en, ts, cap, meta) in enumerate(jobs, 1):
-        if cap == "__AUTO__":
-            transcript = get_clip_transcript(src, st, en, vtt_cues)
-            cap = generate_auto_hook(ctype, transcript, meta, used_hooks, i)
-        render_clip(src, vw, vh, has_audio, i, st, en, ts, cap, wm, em_style, am, fz, tag)
-
-if __name__ == "__main__":
-    main()
+    em_style = os.environ.get("EMOJI_STYLE",
