@@ -75,7 +75,7 @@ on:
         default: ''
         type: string
       caption:
-        description: 'Top Hook Caption (auto = Auto Hook per Reel, off = None, or Custom Text)'
+        description: 'Top Hook Caption (auto = AI Hook per Reel, off = None, or Custom Text)'
         required: false
         default: 'auto'
         type: string
@@ -149,6 +149,7 @@ jobs:
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 render.py
 
       - name: Upload Finished Clips ZIP
