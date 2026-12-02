@@ -1,4 +1,4 @@
-import os, re, glob, json, math, array, asyncio, subprocess, urllib.request
+import os, re, glob, json, math, array, base64, asyncio, subprocess, urllib.request, urllib.error
 from PIL import Image, ImageDraw, ImageFont
 
 OUT_DIR = "exports"
@@ -73,9 +73,8 @@ def download_telegram(url, out):
 
 def download_source(url):
     out, url = "source.mp4", url.strip()
-    for f in [out] + glob.glob("source.*.vtt"):
-        if os.path.isfile(f):
-            os.remove(f)
+    if os.path.isfile(out):
+        os.remove(out)
     if "t.me/" in url or "telegram.me/" in url:
         download_telegram(url, out)
     elif "drive.google.com" in url:
@@ -89,7 +88,6 @@ def download_source(url):
         cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best", "--merge-output-format", "mp4", *cargs, "-o", out, url]
         if subprocess.run(cmd).returncode != 0 or not os.path.isfile(out):
             subprocess.run(["yt-dlp", "--no-playlist", "--no-warnings", "-f", "best[ext=mp4]/best", *cargs, "-o", out, url], check=True)
-        subprocess.run(["yt-dlp", "--no-playlist", "--no-warnings", "--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", "en,hi,hi-en", "--sub-format", "vtt", *cargs, "-o", "source", url], capture_output=True)
     else:
         subprocess.run(["curl", "-fsSL", "-L", "-o", out, url], check=True)
     if not os.path.isfile(out) or os.path.getsize(out) < 50000:
@@ -132,132 +130,138 @@ def detect_scene_cuts(src):
     except Exception:
         return []
 
-def load_vtt_subtitles():
-    vtts = sorted(glob.glob("source*.vtt"))
-    if not vtts:
-        return []
-    chosen = next((f for f in vtts if ".en." in f), vtts[0])
-    cues = []
-    try:
-        raw = open(chosen, "r", encoding="utf-8", errors="ignore").read()
-        for blk in re.split(r"\n\s*\n", raw):
-            m = re.search(r"(\d{2}:\d{2}:\d{2}\.\d{3}|\d{2}:\d{2}\.\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}\.\d{3}|\d{2}:\d{2}\.\d{3})", blk)
-            if not m:
-                continue
-            st, en = parse_ts(m.group(1)), parse_ts(m.group(2))
-            lines = [ln for ln in blk.splitlines() if "-->" not in ln and not ln.strip().isdigit() and not ln.startswith("WEBVTT")]
-            txt = re.sub(r"<[^>]+>", "", " ".join(lines)).strip()
-            if txt:
-                cues.append((st, en, txt))
-    except Exception:
-        return []
-    return cues
+def extract_mp3(src, out_mp3, st=None, dur=None, bitrate="24k"):
+    cmd = ["ffmpeg", "-y", "-v", "error"]
+    if st is not None:
+        cmd += ["-ss", f"{st:.2f}"]
+    if dur is not None:
+        cmd += ["-t", f"{dur:.2f}"]
+    cmd += ["-i", src, "-vn", "-ac", "1", "-ar", "16000", "-b:a", bitrate, out_mp3]
+    subprocess.run(cmd, check=True)
+    return out_mp3
 
-def transcribe_full_episode(src):
-    vtt = load_vtt_subtitles()
-    if len(vtt) >= 15:
-        print(f"Loaded {len(vtt)} subtitle cues from VTT.")
-        return vtt
-    try:
-        from faster_whisper import WhisperModel
-        tmp_wav = "full_audio_16k.wav"
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn", "-ac", "1", "-ar", "16000", tmp_wav], check=True)
-        print("Analyzing full episode dialogue with Whisper AI...")
-        try:
-            model = WhisperModel("base", device="cpu", compute_type="int8", cpu_threads=4)
-        except Exception:
-            model = WhisperModel("tiny", device="cpu", compute_type="int8", cpu_threads=4)
-        segs, _ = model.transcribe(tmp_wav, task="translate", beam_size=1, vad_filter=True, vad_parameters={"min_silence_duration_ms": 400})
-        cues = [(float(s.start), float(s.end), s.text.strip()) for s in segs if s.text.strip()]
-        if os.path.isfile(tmp_wav):
-            os.remove(tmp_wav)
-        print(f"Transcribed {len(cues)} dialogue segments.")
-        return cues
-    except Exception as e:
-        print(f"Whisper skipped: {e}")
-        return vtt
+def upload_gemini_file(api_key, filepath, mime_type="audio/mp3"):
+    data = open(filepath, "rb").read()
+    init_req = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/upload/v1beta/files?key={api_key}",
+        data=json.dumps({"file": {"display_name": os.path.basename(filepath)}}).encode("utf-8"),
+        headers={
+            "X-Goog-Upload-Protocol": "resumable",
+            "X-Goog-Upload-Command": "start",
+            "X-Goog-Upload-Header-Content-Length": str(len(data)),
+            "X-Goog-Upload-Header-Content-Type": mime_type,
+            "Content-Type": "application/json",
+        },
+    )
+    with urllib.request.urlopen(init_req, timeout=60) as resp:
+        upload_url = resp.headers.get("x-goog-upload-url") or resp.headers.get("X-Goog-Upload-URL")
+    up_req = urllib.request.Request(
+        upload_url,
+        data=data,
+        headers={
+            "Content-Length": str(len(data)),
+            "X-Goog-Upload-Offset": "0",
+            "X-Goog-Upload-Command": "upload, finalize",
+        },
+    )
+    with urllib.request.urlopen(up_req, timeout=120) as resp:
+        info = json.loads(resp.read().decode("utf-8"))
+    return info["file"]["uri"]
 
-def get_window_dialogue(cues, st, en):
-    return " ".join(txt for cst, cen, txt in cues if cen >= st and cst <= en).strip()
-
-def call_gemini_json(prompt):
+def call_gemini_with_audio(mp3_path, prompt):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
+        print("GEMINI NOTE: GEMINI_API_KEY secret is empty or not passed in reelcut.yml!")
         return None
+    fsize = os.path.getsize(mp3_path)
+    if fsize <= 13 * 1024 * 1024:
+        b64 = base64.b64encode(open(mp3_path, "rb").read()).decode("ascii")
+        audio_part = {"inline_data": {"mime_type": "audio/mp3", "data": b64}}
+    else:
+        print(f"Uploading large audio ({fsize // 1024 // 1024} MB) to Gemini Files API...")
+        uri = upload_gemini_file(api_key, mp3_path, "audio/mp3")
+        audio_part = {"file_data": {"mime_type": "audio/mp3", "file_uri": uri}}
+
     payload = json.dumps({
-        "contents": [{"parts": [{"text": prompt}]}],
+        "contents": [{"parts": [audio_part, {"text": prompt}]}],
         "generationConfig": {"temperature": 0.65, "responseMimeType": "application/json"}
     }).encode("utf-8")
+
     for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         try:
             req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=120) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 txt = data["candidates"][0]["content"]["parts"][0]["text"]
                 m = re.search(r"(\[.*\]|\{.*\})", txt, re.S)
                 if m:
+                    print(f"Gemini Audio AI ({model_name}) succeeded!")
                     return json.loads(m.group(1))
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="ignore")[:250]
+            print(f"Gemini ({model_name}) HTTP {e.code}: {err_body}")
         except Exception as e:
-            print(f"Gemini ({model_name}) note: {e}")
+            print(f"Gemini ({model_name}) error: {e}")
     return None
 
-def ai_select_clips_and_captions(cues, energies, total_dur, clip_type, plen, max_cnt, dynamic_only):
-    if not os.environ.get("GEMINI_API_KEY", "").strip() or len(cues) < 8:
+def ai_analyze_episode_audio(src, total_dur, clip_type, plen, max_cnt, dynamic_only):
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        print("=== AI STATUS: GEMINI_API_KEY NOT SET -> USING LOCAL ENGINE ===")
         return None
-    step = 0.25
-    sorted_e = sorted(energies) if energies else [1.0]
-    p85 = sorted_e[int(len(sorted_e) * 0.85)] if sorted_e else 1.0
+    print("=== AI STATUS: GEMINI DIRECT AUDIO ANALYSIS STARTED ===")
+    mp3_path = "episode_ai.mp3"
+    extract_mp3(src, mp3_path, bitrate="24k")
+    mb = os.path.getsize(mp3_path) / (1024 * 1024)
+    print(f"Extracted compact episode audio ({mb:.1f} MB). Sending to Gemini AI to listen...")
 
-    lines = []
-    for cst, cen, txt in cues:
-        i0, i1 = int(cst / step), max(int(cst / step) + 1, int(cen / step))
-        seg_e = energies[i0:i1] if energies else []
-        tag = " [LOUD/LAUGH]" if (seg_e and max(seg_e) > p85) else ""
-        lines.append(f"[{cst:.1f}-{cen:.1f}]{tag} {txt}")
-    transcript_block = "\n".join(lines)[:42000]
-
-    target_count = f"best 4 to {min(12, max_cnt)} strongest moments" if dynamic_only else f"exact {max_cnt} best moments"
-    min_len = max(22, int(plen * 0.70))
+    target_count = f"best 4 to {min(12, max_cnt)} strongest viral scenes" if dynamic_only else f"exact {max_cnt} best scenes"
+    min_len = max(25, int(plen * 0.72))
     max_len = min(130, int(plen * 1.25))
 
-    prompt = f"""You are a top Indian Instagram Reels editor specializing in viral Hindi comedy/TV show edits (like TMKOC).
-Analyze the timestamped episode transcript below (total duration {total_dur:.1f}s) and pick {target_count} for style "{clip_type}".
+    prompt = f"""You are an elite Indian Instagram Reels editor for viral Hindi comedy & TV show pages (like TMKOC).
+Listen carefully to the FULL audio of this episode (total duration {fmt_ts(total_dur)} / {int(total_dur)} seconds) — catch every character voice, Hindi dialogue, joke, argument, shock moment, and punchline.
 
-RULES FOR BEST EDITS:
-1. Each clip must be between {min_len}s and {max_len}s long, forming a complete mini-story (Hook -> Buildup -> Punchline/Reaction).
-2. Start cleanly at the exact start of a strong dialogue/action (NEVER mid-sentence). End 1.5s AFTER the final punchline/reaction.
-3. No overlapping clips. Skip intro/outro recap.
-4. Style guide:
-   - viral_hook / teaser_hook: instant curiosity in first 3s + huge funny/shocking payoff at the end.
-   - comedy: funniest banter, misunderstandings, [LOUD/LAUGH] reactions.
-   - punchline: sharp savage comeback or sudden twist at the end.
-   - serious: emotional, deep, heartwarming, or life-lesson dialogue.
-5. For each clip, also pick "teaser_start" (a timestamp inside that clip where the single funniest/most shocking 2.5s reaction happens).
-6. CAPTION RULE: Carefully analyze THAT specific clip's dialogues and write 1 short, scroll-stopping Hinglish top caption (5 to 9 words + 1-2 fitting emojis). It must directly match the exact scene/characters/joke in that clip, create curiosity WITHOUT spoiling the punchline, and sound like a real viral Indian Reels page.
+Pick the {target_count} for clip style: "{clip_type}".
 
-Return ONLY a valid JSON array:
-[{{"start": 120.5, "end": 165.0, "teaser_start": 158.0, "caption": "Jethalal ka plan Bapuji ne fail kar diya 💀😂"}}]
+STRICT EDITING RULES:
+1. Each clip MUST be {min_len}s to {max_len}s long and form a COMPLETE mini-story (Hook -> Buildup -> Payoff/Punchline).
+2. Start right at the clean start of a dialogue/scene (NEVER mid-sentence). End 1.5-2 seconds AFTER the punchline/reaction finishes.
+3. Skip intro song and outro recap. Zero overlap between clips.
+4. Style focus:
+   - viral_hook / teaser_hook: instant curiosity/chaos in first 3s + hilarious or shocking payoff at the end.
+   - comedy: funniest banter, misunderstandings, loudest comedy beats.
+   - punchline: sharp savage comeback, roast, or sudden twist at the end.
+   - serious: emotional, heartwarming, or deep life-lesson moment.
+5. Also pick "teaser_start" (MM:SS timestamp INSIDE that clip where the single funniest/most shocking 2.5s moment occurs).
+6. BESPOKE CAPTION RULE (MOST IMPORTANT):
+   - Analyze THAT EXACT CLIP's dialogues and characters (e.g. Jethalal, Bhide, Bapuji, Popatlal, Daya, Iyer, Sodhi, Mehta, Bagha, etc. if present).
+   - Write 1 ultra-catchy, viral Hinglish top caption (5 to 9 words + 1-2 matching emojis).
+   - It MUST specifically reference what actually happens in THAT clip, create curiosity WITHOUT spoiling the final punchline, and sound like a top Indian Reels meme/edit page.
+   - NEVER use boring generic fillers like "Yeh scene dekh kar hasi nahi rukegi" or "End tak dekho asli maza wahi hai". Every single clip must have a fresh, scene-specific caption!
 
-TRANSCRIPT:
-{transcript_block}"""
+Return ONLY a JSON array using MM:SS timestamps:
+[{{"start": "03:18", "end": "04:04", "teaser_start": "03:58", "caption": "Bhide ke ghar ke bahar goni me kya nikla 😱😂"}}]"""
 
-    res = call_gemini_json(prompt)
+    res = call_gemini_with_audio(mp3_path, prompt)
+    if os.path.isfile(mp3_path):
+        os.remove(mp3_path)
     if not isinstance(res, list):
         return None
 
     picked = []
     for item in res:
         try:
-            st = max(0.0, float(item["start"]))
-            en = min(total_dur, float(item["end"]))
+            st = max(0.0, parse_ts(item["start"]))
+            en = min(total_dur, parse_ts(item["end"]))
             if en - st < 15.0 or en - st > 150.0:
                 continue
             if any(not (en <= p[0] + 2.0 or st >= p[1] - 2.0) for p in picked):
                 continue
             ts = None
             if clip_type == "teaser_hook":
-                raw_ts = float(item.get("teaser_start") or (en - 6.0))
+                raw_ts = parse_ts(item.get("teaser_start")) if item.get("teaser_start") else (en - 6.0)
                 ts = min(max(st + 4.0, raw_ts), max(st + 4.0, en - 3.0))
             cap = " ".join(str(item.get("caption", "")).split())
             picked.append((st, en, ts, cap))
@@ -267,42 +271,44 @@ TRANSCRIPT:
     picked.sort(key=lambda x: x[0])
     picked = picked[:max_cnt]
     if picked:
-        print(f"Gemini AI selected {len(picked)} story-complete clips with bespoke captions.")
+        print(f"=== GEMINI AI SELECTED {len(picked)} CLIPS WITH SCENE-SPECIFIC CAPTIONS ===")
         return picked
     return None
 
-def ai_caption_for_clip(clip_type, clip_dialogue, used_captions):
-    if not os.environ.get("GEMINI_API_KEY", "").strip() or len(clip_dialogue.strip()) < 15:
+def ai_caption_from_clip_audio(src, st, en, clip_type, used_captions):
+    if not os.environ.get("GEMINI_API_KEY", "").strip():
         return None
-    prompt = f"""Analyze this exact short video clip's transcript and write 1 viral Indian Instagram Reel top hook caption in Hinglish (5-9 words + 1-2 emojis).
-Style: {clip_type}.
-Rules: Match the exact characters/situation in this clip, spark curiosity without spoiling the ending, avoid repeating these already-used captions: {list(used_captions)[-8:]}.
-Return JSON: {{"caption": "..."}}
-
-CLIP DIALOGUE:
-{clip_dialogue[:2500]}"""
-    res = call_gemini_json(prompt)
-    if isinstance(res, dict) and str(res.get("caption", "")).strip():
-        return " ".join(str(res["caption"]).split())
+    tmp_mp3 = "clip_ai.mp3"
+    try:
+        extract_mp3(src, tmp_mp3, st=st, dur=min(90.0, max(5.0, en - st)), bitrate="24k")
+        prompt = f"""Listen to this short Hindi TV/video clip audio carefully.
+Write 1 viral Indian Instagram Reel top hook caption in Hinglish (5-9 words + 1-2 fitting emojis) for style "{clip_type}".
+Rules:
+- Directly match the exact characters, dialogue, or twist heard in THIS clip.
+- Build curiosity without spoiling the ending.
+- NEVER use generic lines like "End tak dekho" or repeat these: {list(used_captions)[-8:]}.
+Return ONLY JSON: {{"caption": "..."}}"""
+        res = call_gemini_with_audio(tmp_mp3, prompt)
+        if isinstance(res, dict) and str(res.get("caption", "")).strip():
+            return " ".join(str(res["caption"]).split())
+    except Exception as e:
+        print(f"Per-clip AI caption note: {e}")
+    finally:
+        if os.path.isfile(tmp_mp3):
+            os.remove(tmp_mp3)
     return None
 
-def snap_to_boundary(t, cues, cuts, mode="start"):
-    if cues:
-        pts = [c[0] for c in cues] if mode == "start" else [c[1] + 0.9 for c in cues]
-        near = min(pts, key=lambda x: abs(x - t))
-        if abs(near - t) <= 3.0:
-            return near
-    if cuts:
-        near_c = min(cuts, key=lambda x: abs(x - t))
-        if abs(near_c - t) <= 2.2:
-            return near_c
-    return t
+def snap_to_cut(t, cuts):
+    if not cuts:
+        return t
+    near = min(cuts, key=lambda x: abs(x - t))
+    return near if abs(near - t) <= 2.2 else t
 
-def select_smart_clips_local(energies, cues, cuts, total_dur, clip_type, plen, max_cnt, dynamic_only):
+def select_smart_clips_local(energies, cuts, total_dur, clip_type, plen, max_cnt, dynamic_only):
     step = 0.25
     win_bins = max(16, int(round(plen / step)))
     if len(energies) <= win_bins + 8:
-        return [(0.0, total_dur, None, {"bursts": 0, "tail_jump": 1.0, "is_serious": False})]
+        return [(0.0, total_dur, None)]
 
     skip_start, skip_end = int(min(35.0, total_dur*0.07)/step), int(min(25.0, total_dur*0.05)/step)
     start_lim = skip_start if (len(energies) - skip_start - skip_end) > win_bins else 0
@@ -339,27 +345,22 @@ def select_smart_clips_local(energies, cues, cuts, total_dur, clip_type, plen, m
         std_e = math.sqrt(sum((e - mean_e)**2 for e in seg) / len(seg))
         quiet_ratio = sum(1 for e in seg if e < p25) / len(seg)
 
-        st_raw = idx * step
-        en_raw = min(total_dur, st_raw + plen)
-        dlg_count = sum(1 for cst, cen, _ in cues if cen >= st_raw and cst <= en_raw) if cues else 0
-        dlg_bonus = min(3.5, dlg_count * 0.35)
-
         if clip_type in ("viral_hook", "teaser_hook"):
             dead_pen = 3.5 if max_dead >= 10 else (1.5 if max_dead >= 6 else 0.0)
-            score = ((open_mean/med)*3.6 + (open_peak/med)*2.0 - open_quiet*0.9) + ((tail_peak/med)*3.0 + (bursts/len(seg))*12.0 + (std_e/med)*2.0) + dlg_bonus - dead_pen
+            score = ((open_mean/med)*3.6 + (open_peak/med)*2.0 - open_quiet*0.9) + ((tail_peak/med)*3.0 + (bursts/len(seg))*12.0 + (std_e/med)*2.0) - dead_pen
         elif clip_type == "comedy":
-            score = (bursts/len(seg))*18.0 + (mean_e/med)*2.8 + (open_mean/med)*2.0 + (std_e/med)*2.0 + dlg_bonus
+            score = (bursts/len(seg))*18.0 + (mean_e/med)*2.8 + (open_mean/med)*2.0 + (std_e/med)*2.0
         elif clip_type == "punchline":
-            score = tail_jump*4.5 + (open_mean/med)*2.0 + (tail_peak/med)*1.5 + dlg_bonus
+            score = tail_jump*4.5 + (open_mean/med)*2.0 + (tail_peak/med)*1.5
         else:
-            score = (sum(1 for e in seg if p25 <= e <= p85)/len(seg))*5.0 + quiet_ratio*2.0 + (open_mean/med)*1.5 + dlg_bonus - (bursts/len(seg))*6.0
+            score = (sum(1 for e in seg if p25 <= e <= p85)/len(seg))*5.0 + quiet_ratio*2.0 + (open_mean/med)*1.5 - (bursts/len(seg))*6.0
 
-        st = max(0.0, snap_to_boundary(st_raw, cues, cuts, "start"))
+        st = max(0.0, snap_to_cut(idx * step, cuts))
         if clip_type in ("viral_hook", "teaser_hook") and plen <= 56.0:
             en_target = min(total_dur, max(st + 28.0, min(st + plen, st + (int(len(seg)*0.60) + tail_peak_rel)*step + 2.2)))
         else:
             en_target = min(total_dur, st + plen)
-        en = min(total_dur, max(st + 20.0, snap_to_boundary(en_target, cues, cuts, "end")))
+        en = min(total_dur, max(st + 20.0, snap_to_cut(en_target, cuts)))
 
         teaser_start = None
         if clip_type == "teaser_hook":
@@ -371,13 +372,13 @@ def select_smart_clips_local(energies, cues, cuts, total_dur, clip_type, plen, m
                     best_c, best_ct = c_val, st + ci*step
             teaser_start = min(max(st + 4.0, best_ct), max(st + 4.0, en - 3.0))
 
-        scored.append((score, st, en, teaser_start, {"bursts": bursts, "tail_jump": tail_jump, "is_serious": (quiet_ratio > 0.28 and bursts < 4)}))
+        scored.append((score, st, en, teaser_start))
 
     scored.sort(key=lambda x: x[0], reverse=True)
     pool, min_gap = [], max(20.0, plen * 0.72)
-    for sc, st, en, ts, meta in scored:
-        if all(abs(st - cst) >= min_gap for _, cst, _, _, _ in pool):
-            pool.append((sc, st, en, ts, meta))
+    for sc, st, en, ts in scored:
+        if all(abs(st - cst) >= min_gap for _, cst, _, _ in pool):
+            pool.append((sc, st, en, ts))
 
     if dynamic_only and len(pool) > 3:
         sc_vals = [x[0] for x in pool]
@@ -389,108 +390,10 @@ def select_smart_clips_local(energies, cues, cuts, total_dur, clip_type, plen, m
         chosen = pool[:max_cnt]
 
     chosen.sort(key=lambda x: x[1])
-    print(f"Local Smart Engine selected {len(chosen)} boundary-snapped clips from {len(pool)} candidates.")
-    return [(st, en, ts, meta) for _, st, en, ts, meta in chosen]
+    print(f"=== LOCAL FALLBACK ENGINE SELECTED {len(chosen)} CLIPS ===")
+    return [(st, en, ts) for _, st, en, ts in chosen]
 
-def generate_local_hook(clip_type, transcript, clip_meta, used_set, idx):
-    txt = (transcript or "").lower()
-    bursts = clip_meta.get("bursts", 0)
-    tail_jump = clip_meta.get("tail_jump", 1.0)
-    is_quiet_serious = clip_meta.get("is_serious", False)
-
-    chars = [
-        ("Jethalal", ["jetha", "jethalal", "gada"]),
-        ("Bapuji", ["bapuji", "champak", "chacha"]),
-        ("Daya", ["daya", "tapu ke papa"]),
-        ("Bhide", ["bhide", "bhidu", "secretary", "madhavi"]),
-        ("Popatlal", ["popat", "popatlal", "cancel"]),
-        ("Babita", ["babita"]),
-        ("Iyer", ["iyer", "scientist"]),
-        ("Sodhi", ["sodhi", "roshan"]),
-        ("Mehta", ["mehta", "taarak", "anjali"]),
-        ("Bagha", ["bagha", "nattu", "bawri", "shop", "godown"]),
-        ("Tappu", ["tapu", "tappu", "goli", "sonu", "pinku", "sena"]),
-        ("Sundar", ["sundar", "ahmedabad"]),
-        ("Hathi", ["hathi", "komal", "doctor"]),
-        ("Abdul", ["abdul", "soda"]),
-    ]
-    found_chars = [name for name, kws in chars if any(k in txt for k in kws)]
-    c1 = found_chars[0] if found_chars else None
-    c2 = found_chars[1] if len(found_chars) > 1 else None
-
-    themes = [
-        ("shaadi", ["shaadi", "shadi", "wedding", "marry", "marriage", "bride", "rishta"]),
-        ("paise", ["money", "paise", "paisa", "bill", "payment", "rupees", "lakh", "crore", "loan", "cheque", "price"]),
-        ("police", ["police", "jail", "thief", "chor", "chori", "inspector", "pandey", "arrest", "crime"]),
-        ("gussa", ["angry", "shut up", "nonsense", "stupid", "pagal", "fight", "slap", "shout", "quiet"]),
-        ("jhoot", ["lie", "lying", "caught", "truth", "secret", "fake", "drama", "promise"]),
-        ("khana", ["party", "food", "eat", "hungry", "jalebi", "fafda", "dinner", "breakfast", "tea", "chai", "sweet"]),
-        ("sorry", ["sorry", "forgive", "mistake", "apologize", "fault", "crying"]),
-        ("plan", ["plan", "idea", "trick", "mission", "smart", "solution"]),
-        ("darr", ["ghost", "scared", "fear", "run", "hide", "help", "danger"]),
-        ("phone", ["phone", "call", "mobile", "message", "number", "ring"]),
-        ("society", ["society", "meeting", "notice", "board", "maintenance", "compound", "clubhouse"]),
-        ("doctor", ["doctor", "medicine", "hospital", "pain", "fever", "sick"]),
-        ("love", ["love", "crush", "romantic", "date", "beautiful", "gift"]),
-    ]
-    found_theme = next((tname for tname, kws in themes if any(k in txt for k in kws)), None)
-
-    candidates = []
-    if c1 and c2:
-        candidates += [
-            f"{c1} aur {c2} ki takkar dekh lo 😂🔥",
-            f"{c1} ne {c2} ki bolti band kar di 💀😂",
-            f"Jab {c1} aur {c2} aamne saamne aaye 😱🤣",
-        ]
-    if c1 and found_theme:
-        tmap = {
-            "shaadi": [f"{c1} ki shaadi ka naya twist 😂💀", f"Shaadi ke chakkar me {c1} phasa 🤣🔥"],
-            "paise": [f"{c1} aur paison ka bada jhol 💀😂", f"Bill sun kar {c1} ke hosh ude 😭🔥"],
-            "police": [f"{c1} police ke chakkar me phasa 😱🚨", f"Ab {c1} ko kaun bachayega 💀😂"],
-            "gussa": [f"{c1} ka gussa level 100 cross 🔥😂", f"{c1} fir bhadak gaya end dekho 😱💀"],
-            "jhoot": [f"{c1} ka jhoot pakda gaya 💀😂", f"{c1} ki pol khulne wali hai 🤯🔥"],
-            "khana": [f"Khane ke chakkar me {c1} ka kaand 😂🔥", f"{c1} ki party me bada hungama 🤣💀"],
-            "sorry": [f"{c1} ki galti sabpe bhari padi 🥺🔥", f"{c1} ka emotional scene ❤️😔"],
-            "plan": [f"{c1} ka master plan ulta pad gaya 💀😂", f"{c1} ka naya idea dekh kar hasoge 🤯🤣"],
-            "darr": [f"{c1} ki darr se halat kharab 😱😂", f"{c1} bhaag gaya end dekho 💀🤣"],
-            "phone": [f"Ek phone call ne {c1} ko phasa diya 😱😂", f"{c1} ka call scene miss mat karna 💀🔥"],
-            "society": [f"Society me {c1} ne naya hungama kiya 😂🔥", f"Gokuldham me {c1} ka scene dekho 🤣💀"],
-            "doctor": [f"{c1} ka ilaaj dekh kar hasi nahi rukegi 😂💀"],
-            "love": [f"{c1} ka alag hi scene chal raha hai 🫣😂"],
-        }
-        candidates.extend(tmap.get(found_theme, []))
-    if c1:
-        if clip_type == "serious" or is_quiet_serious:
-            candidates += [f"{c1} ki yeh baat dil chu legi ❤️🥺", f"{c1} ne aaj sabko chup kara diya 😶🔥"]
-        elif clip_type in ("punchline", "teaser_hook"):
-            candidates += [f"{c1} ka end wala punch miss mat karna 💀😂", f"Wait for {c1} ka savage jawab 🤯🔥"]
-        else:
-            candidates += [f"{c1} fir bura phasa end dekho 💀😂", f"{c1} ka reaction next level hai 🤣🔥"]
-    if found_theme and not c1:
-        gmap = {
-            "shaadi": ["Shaadi ke naam pe sabse bada twist 😂💀"],
-            "paise": ["Paison ke chakkar me sab ulta pad gaya 💀😂"],
-            "police": ["Police aate hi poora scene badal gaya 😱🚨"],
-            "gussa": ["Yeh behes aakhir me kaha pahunchi 😱🔥"],
-            "jhoot": ["Jhoot aise pakda gaya ki sab chup 💀😂"],
-            "khana": ["Khane ke liye itna bada drama 🤣🔥"],
-            "sorry": ["Yeh baat sun kar aankhein bhar aayengi 🥺❤️"],
-            "plan": ["Master plan ka end dekh kar shock ho jaoge 🤯🤣"],
-            "darr": ["Darr ke maare halat kharab ho gayi 😱😂"],
-            "phone": ["Ek call ne poora game palat diya 😱🔥"],
-            "society": ["Gokuldham society ka sabse funny scene 😂🔥"],
-            "doctor": ["Aisa ilaaj pehli baar dekhoge 🤣💀"],
-            "love": ["Yeh scene kuch zyada hi cute hai 🥺❤️"],
-        }
-        candidates.extend(gmap.get(found_theme, []))
-
-    if "?" in txt and clip_type != "serious":
-        candidates.append("Is sawaal ka jawab sun kar shock ho jaoge 🤯😂")
-    if tail_jump >= 1.7 and clip_type != "serious":
-        candidates.insert(0, "End wala twist kisi ne expect nahi kiya 🤯🔥")
-    if bursts >= 12 and clip_type != "serious":
-        candidates.append("Is scene me hasi rukegi hi nahi 😂🤣")
-
+def fallback_caption(clip_type, used_set, idx):
     pools = {
         "teaser_hook": ["End me jo hua vishwas nahi hoga 🤯🔥", "Last 5 sec miss mat karna 💀🔥", "Dekho aakhir me kya scene bana 😱🤣"],
         "viral_hook": ["Yeh scene dekh kar hasi nahi rukegi 😂🔥", "End tak dekho asli maza wahi hai 💀😂", "Is reaction ka koi jawab nahi 🤣🔥"],
@@ -499,9 +402,7 @@ def generate_local_hook(clip_type, transcript, clip_meta, used_set, idx):
         "serious": ["Yeh baat har kisi ko sunni chahiye 🥺❤️", "Kuch baatein seedha dil pe lagti hai ❤️😔", "Aaj tak ka sabse real dialogue 💯🔥"],
         "sequential": [f"Part {idx} — Asli twist ab aayega 🤯🔥", f"Part {idx} — Aage jo hua dekho 😱💀"],
     }
-    candidates.extend(pools.get(clip_type, pools["viral_hook"]))
-
-    for c in candidates:
+    for c in pools.get(clip_type, pools["viral_hook"]):
         if c not in used_set:
             used_set.add(c)
             return c
@@ -748,33 +649,30 @@ def main():
     auto_cap_mode = cap_def.lower() in ("", "auto")
     no_cap_mode = cap_def.lower() in ("off", "none")
 
-    need_analysis = (ctype in ("viral_hook", "teaser_hook", "comedy", "punchline", "serious")) or auto_cap_mode
-    cues = transcribe_full_episode(src) if need_analysis else []
-    energies = analyze_audio(src, step=0.25) if ctype in ("viral_hook", "teaser_hook", "comedy", "punchline", "serious") else []
-    cuts = detect_scene_cuts(src) if (ctype in ("viral_hook", "teaser_hook", "comedy", "punchline", "serious") and not os.environ.get("GEMINI_API_KEY", "").strip()) else []
-
     jobs = []
     if ctype == "manual":
         for i, item in enumerate([x.strip() for x in clips_raw.split(";") if x.strip()], 1):
             p = [s.strip() for s in item.split("|", 1)]
             cap = p[1].replace("{part}", str(i)) if len(p) > 1 else ("__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i))))
             t0, t1 = p[0].split("-", 1)
-            jobs.append((parse_ts(t0), parse_ts(t1), None, cap, {}))
+            jobs.append((parse_ts(t0), parse_ts(t1), None, cap))
     elif ctype in ("viral_hook", "teaser_hook", "comedy", "punchline", "serious"):
         dynamic_only = craw in ("best hooks only", "all")
         max_cnt = 30 if dynamic_only else max(1, min(30, int(re.sub(r"\D", "", craw) or "15")))
         plen = dur_map.get(clen, 45.0)
 
-        ai_picked = ai_select_clips_and_captions(cues, energies, total_dur, ctype, plen, max_cnt, dynamic_only)
+        ai_picked = ai_analyze_episode_audio(src, total_dur, ctype, plen, max_cnt, dynamic_only) if has_audio else None
         if ai_picked:
             for i, (st, en, ts, ai_cap) in enumerate(ai_picked, 1):
                 cap = ai_cap if (auto_cap_mode and ai_cap) else ("__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i))))
-                jobs.append((st, en, ts, cap, {}))
+                jobs.append((st, en, ts, cap))
         else:
-            picked = select_smart_clips_local(energies, cues, cuts, total_dur, ctype, plen, max_cnt, dynamic_only)
-            for i, (st, en, ts, meta) in enumerate(picked, 1):
+            energies = analyze_audio(src, step=0.25)
+            cuts = detect_scene_cuts(src)
+            picked = select_smart_clips_local(energies, cuts, total_dur, ctype, plen, max_cnt, dynamic_only)
+            for i, (st, en, ts) in enumerate(picked, 1):
                 cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i)))
-                jobs.append((st, en, ts, cap, meta))
+                jobs.append((st, en, ts, cap))
     else:
         if clen in dur_map:
             plen = dur_map[clen]
@@ -787,25 +685,24 @@ def main():
                 if (en - st) < 2.0 and i > 0:
                     break
                 cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i + 1)))
-                jobs.append((st, en, None, cap, {}))
+                jobs.append((st, en, None, cap))
         else:
             cnt = 20 if craw in ("all", "best hooks only") else max(1, min(30, int(re.sub(r"\D", "", craw) or "20")))
             plen = total_dur / cnt
             for i in range(cnt):
                 cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i + 1)))
-                jobs.append((i*plen, total_dur if i == cnt - 1 else (i + 1)*plen, None, cap, {}))
+                jobs.append((i*plen, total_dur if i == cnt - 1 else (i + 1)*plen, None, cap))
 
     tag = ctype if ctype in ("viral_hook", "teaser_hook", "comedy", "punchline", "serious") else "part"
     used_hooks = set()
-    for i, (st, en, ts, cap, meta) in enumerate(jobs, 1):
+    for i, (st, en, ts, cap) in enumerate(jobs, 1):
         if cap == "__AUTO__":
-            dlg = get_window_dialogue(cues, st, en)
-            ai_c = ai_caption_for_clip(ctype, dlg, used_hooks)
+            ai_c = ai_caption_from_clip_audio(src, st, en, ctype, used_hooks) if has_audio else None
             if ai_c and ai_c not in used_hooks:
                 cap = ai_c
                 used_hooks.add(cap)
             else:
-                cap = generate_local_hook(ctype, dlg, meta, used_hooks, i)
+                cap = fallback_caption(ctype, used_hooks, i)
         else:
             used_hooks.add(cap)
         render_clip(src, vw, vh, has_audio, i, st, en, ts, cap, wm, em_style, am, fz, tag)
