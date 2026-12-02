@@ -6,6 +6,8 @@ EMOJI_CACHE = "emoji_cache"
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(EMOJI_CACHE, exist_ok=True)
 
+_CACHED_MODELS = None
+
 def parse_ts(t):
     t = str(t).strip()
     if t.replace(".", "", 1).isdigit():
@@ -168,6 +170,29 @@ def upload_gemini_file(api_key, filepath, mime_type="audio/mp3"):
         info = json.loads(resp.read().decode("utf-8"))
     return info["file"]["uri"]
 
+def get_gemini_models(api_key):
+    global _CACHED_MODELS
+    if _CACHED_MODELS is not None:
+        return _CACHED_MODELS
+    models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    try:
+        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}")
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        discovered = []
+        for m in data.get("models", []):
+            name = m.get("name", "").replace("models/", "")
+            methods = m.get("supportedGenerationMethods", [])
+            if "generateContent" in methods and "flash" in name.lower() and "tts" not in name.lower() and "image" not in name.lower():
+                if name not in models:
+                    discovered.append(name)
+        discovered.sort(reverse=True)
+        models.extend(discovered[:3])
+    except Exception:
+        pass
+    _CACHED_MODELS = models
+    return models
+
 def call_gemini_with_audio(mp3_path, prompt):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -187,11 +212,11 @@ def call_gemini_with_audio(mp3_path, prompt):
         "generationConfig": {"temperature": 0.65, "responseMimeType": "application/json"}
     }).encode("utf-8")
 
-    for model_name in ("gemini-2.5-flash", "gemini-2.0-flash"):
+    for model_name in get_gemini_models(api_key):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         try:
             req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            with urllib.request.urlopen(req, timeout=180) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 txt = data["candidates"][0]["content"]["parts"][0]["text"]
                 m = re.search(r"(\[.*\]|\{.*\})", txt, re.S)
