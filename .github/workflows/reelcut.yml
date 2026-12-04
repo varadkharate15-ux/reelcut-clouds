@@ -84,14 +84,18 @@ on:
         required: false
         default: ''
         type: string
-      emoji_style:
-        description: 'Emoji Style for Watermark & Caption (ios = Apple iOS Default)'
+      hindi_translate:
+        description: 'Auto-Detect Language & Translate to Hindi (AI Dubbing / Subtitles)'
         required: true
-        default: 'ios'
+        default: 'off'
         type: choice
         options:
-          - 'ios'
-          - 'android'
+          - 'off'
+          - 'dub_hindi_auto'
+          - 'dub_and_sub_hindi'
+          - 'dub_and_sub_hinglish'
+          - 'sub_hindi_only'
+          - 'sub_hinglish_only'
       aspect_mode:
         description: 'Framing Layout & Quality'
         required: true
@@ -126,8 +130,9 @@ jobs:
       - name: Install FFmpeg & Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji fonts-dejavu-core
-          pip install -q -U pillow gdown telethon "yt-dlp[default]"
+          sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji fonts-dejavu-core fonts-lohit-deva
+          sudo apt-get install -y -qq fonts-noto-core || true
+          pip install -q -U pillow gdown telethon edge-tts gTTS "yt-dlp[default]"
           pip install -q cryptg || true
           mkdir -p ~/.config/yt-dlp
           printf -- "--js-runtimes node\n--remote-components ejs:github\n" > ~/.config/yt-dlp/config
@@ -141,7 +146,7 @@ jobs:
           CLIPS: ${{ inputs.clips }}
           CAPTION: ${{ inputs.caption }}
           WATERMARK: ${{ inputs.watermark }}
-          EMOJI_STYLE: ${{ inputs.emoji_style }}
+          HINDI_TRANSLATE: ${{ inputs.hindi_translate }}
           ASPECT_MODE: ${{ inputs.aspect_mode }}
           FACE_ZOOM: ${{ inputs.face_zoom }}
           YT_COOKIES: ${{ secrets.YT_COOKIES }}
