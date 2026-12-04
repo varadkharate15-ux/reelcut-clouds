@@ -1,4 +1,4 @@
-import os, re, glob, json, math, array, base64, asyncio, subprocess, urllib.request, urllib.error
+import os, re, glob, json, math, wave, array, base64, asyncio, subprocess, urllib.request, urllib.error
 from PIL import Image, ImageDraw, ImageFont
 
 OUT_DIR = "exports"
@@ -18,6 +18,16 @@ def parse_ts(t):
 def fmt_ts(sec):
     sec = max(0, int(round(sec)))
     return f"{sec // 60:02d}:{sec % 60:02d}"
+
+def fmt_ass_time(sec):
+    sec = max(0.0, float(sec))
+    h = int(sec // 3600)
+    m = int((sec % 3600) // 60)
+    s = int(sec % 60)
+    cs = int(round((sec - int(sec)) * 100))
+    if cs >= 100:
+        cs = 99
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 def parse_tg_url(url):
     clean = url.strip().split("?", 1)[0].rstrip("/")
@@ -103,6 +113,13 @@ def probe_info(src):
     has_audio = any(s.get("codec_type") == "audio" for s in d["streams"])
     dur = float(d.get("format", {}).get("duration") or v_st.get("duration") or 0)
     return int(v_st["width"]), int(v_st["height"]), dur, has_audio
+
+def probe_duration(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", path], capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except Exception:
+        return 0.0
 
 def analyze_audio(src, step=0.25):
     sr = 8000
@@ -193,7 +210,7 @@ def get_gemini_models(api_key):
     _CACHED_MODELS = models
     return models
 
-def call_gemini_with_audio(mp3_path, prompt):
+def call_gemini_with_audio(mp3_path, prompt, temperature=0.6):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         print("GEMINI NOTE: GEMINI_API_KEY secret is empty or not passed in reelcut.yml!")
@@ -209,7 +226,7 @@ def call_gemini_with_audio(mp3_path, prompt):
 
     payload = json.dumps({
         "contents": [{"parts": [audio_part, {"text": prompt}]}],
-        "generationConfig": {"temperature": 0.65, "responseMimeType": "application/json"}
+        "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"}
     }).encode("utf-8")
 
     for model_name in get_gemini_models(api_key):
@@ -245,15 +262,16 @@ def ai_analyze_episode_audio(src, total_dur, clip_type, plen, max_cnt, dynamic_o
     min_len = max(25, int(plen * 0.72))
     max_len = min(130, int(plen * 1.25))
 
-    prompt = f"""You are an elite Indian Instagram Reels editor for viral Hindi comedy & TV show pages (like TMKOC).
-Listen carefully to the FULL audio of this episode (total duration {fmt_ts(total_dur)} / {int(total_dur)} seconds) — catch every character voice, Hindi dialogue, joke, argument, shock moment, and punchline.
+    prompt = f"""You are an elite Indian Instagram Reels editor for viral Indian pages.
+Listen carefully to the FULL audio of this video (total duration {fmt_ts(total_dur)} / {int(total_dur)} seconds).
+First AUTO-DETECT the spoken language (it could be Hindi, English, Marathi, Tamil, Telugu, Malayalam, Kannada, Punjabi, Korean, Japanese, Spanish, etc.). Understand every dialogue, emotion, joke, shock moment, and punchline regardless of the original language.
 
 Pick the {target_count} for clip style: "{clip_type}".
 
 STRICT EDITING RULES:
 1. Each clip MUST be {min_len}s to {max_len}s long and form a COMPLETE mini-story (Hook -> Buildup -> Payoff/Punchline).
 2. Start right at the clean start of a dialogue/scene (NEVER mid-sentence). End 1.5-2 seconds AFTER the punchline/reaction finishes.
-3. Skip intro song and outro recap. Zero overlap between clips.
+3. Skip intro songs and outro recaps. Zero overlap between clips.
 4. Style focus:
    - viral_hook / teaser_hook: instant curiosity/chaos in first 3s + hilarious or shocking payoff at the end.
    - comedy: funniest banter, misunderstandings, loudest comedy beats.
@@ -261,22 +279,28 @@ STRICT EDITING RULES:
    - serious: emotional, heartwarming, or deep life-lesson moment.
 5. Also pick "teaser_start" (MM:SS timestamp INSIDE that clip where the single funniest/most shocking 2.5s moment occurs).
 6. BESPOKE CAPTION RULE (MOST IMPORTANT):
-   - Analyze THAT EXACT CLIP's dialogues and characters (e.g. Jethalal, Bhide, Bapuji, Popatlal, Daya, Iyer, Sodhi, Mehta, Bagha, etc. if present).
-   - Write 1 ultra-catchy, viral Hinglish top caption (5 to 9 words + 1-2 matching emojis).
-   - It MUST specifically reference what actually happens in THAT clip, create curiosity WITHOUT spoiling the final punchline, and sound like a top Indian Reels meme/edit page.
-   - NEVER use boring generic fillers like "Yeh scene dekh kar hasi nahi rukegi" or "End tak dekho asli maza wahi hai". Every single clip must have a fresh, scene-specific caption!
+   - Analyze THAT EXACT CLIP's dialogues/characters and write 1 ultra-catchy, viral Hinglish top caption (5 to 9 words + 1-2 matching emojis) — even if the source audio is in English or another language!
+   - It MUST specifically reference what actually happens in THAT clip, create curiosity WITHOUT spoiling the final punchline, and sound like a top Indian Reels page.
+   - NEVER use generic fillers like "Yeh scene dekh kar hasi nahi rukegi" or "End tak dekho asli maza wahi hai".
 
-Return ONLY a JSON array using MM:SS timestamps:
-[{{"start": "03:18", "end": "04:04", "teaser_start": "03:58", "caption": "Bhide ke ghar ke bahar goni me kya nikla 😱😂"}}]"""
+Return ONLY a JSON object:
+{{"detected_language": "English", "clips": [{{"start": "03:18", "end": "04:04", "teaser_start": "03:58", "caption": "Interview me aisa jawab diya sab shock 😱🔥"}}]}}"""
 
     res = call_gemini_with_audio(mp3_path, prompt)
     if os.path.isfile(mp3_path):
         os.remove(mp3_path)
-    if not isinstance(res, list):
+
+    if isinstance(res, dict):
+        det_lang = str(res.get("detected_language", "Unknown")).strip()
+        print(f"=== AUTO-DETECTED VIDEO LANGUAGE: {det_lang} ===")
+        items = res.get("clips", [])
+    elif isinstance(res, list):
+        items = res
+    else:
         return None
 
     picked = []
-    for item in res:
+    for item in items:
         try:
             st = max(0.0, parse_ts(item["start"]))
             en = min(total_dur, parse_ts(item["end"]))
@@ -306,13 +330,13 @@ def ai_caption_from_clip_audio(src, st, en, clip_type, used_captions):
     tmp_mp3 = "clip_ai.mp3"
     try:
         extract_mp3(src, tmp_mp3, st=st, dur=min(90.0, max(5.0, en - st)), bitrate="24k")
-        prompt = f"""Listen to this short Hindi TV/video clip audio carefully.
+        prompt = f"""Auto-detect the spoken language of this short video clip audio and understand every dialogue.
 Write 1 viral Indian Instagram Reel top hook caption in Hinglish (5-9 words + 1-2 fitting emojis) for style "{clip_type}".
 Rules:
 - Directly match the exact characters, dialogue, or twist heard in THIS clip.
 - Build curiosity without spoiling the ending.
 - NEVER use generic lines like "End tak dekho" or repeat these: {list(used_captions)[-8:]}.
-Return ONLY JSON: {{"caption": "..."}}"""
+Return ONLY JSON: {{"detected_language": "...", "caption": "..."}}"""
         res = call_gemini_with_audio(tmp_mp3, prompt)
         if isinstance(res, dict) and str(res.get("caption", "")).strip():
             return " ".join(str(res["caption"]).split())
@@ -322,6 +346,280 @@ Return ONLY JSON: {{"caption": "..."}}"""
         if os.path.isfile(tmp_mp3):
             os.remove(tmp_mp3)
     return None
+
+def ai_detect_and_translate_clip(clip_mp4, clip_dur):
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        print("TRANSLATE SKIPPED: GEMINI_API_KEY missing!")
+        return None
+    tmp_mp3 = "clip_tr.mp3"
+    try:
+        extract_mp3(clip_mp4, tmp_mp3, bitrate="32k")
+        prompt = f"""Listen carefully to this {clip_dur:.1f}-second video clip audio.
+1. AUTO-DETECT the primary spoken language (e.g., English, Tamil, Telugu, Malayalam, Kannada, Marathi, Gujarati, Punjabi, Bengali, Japanese, Korean, Spanish, Hindi, etc.).
+2. Set "is_already_hindi" to true ONLY if the spoken audio is already predominantly Hindi/Hinglish. Otherwise false.
+3. Transcribe and translate EVERY spoken dialogue segment into natural, conversational, punchy Hindi (how Indians actually speak in real life / Reels — preserve comedy timing, slang, emotion; NEVER robotic literal translation!).
+4. Keep each segment concise (matched to the speaking duration so Hindi voice dubbing fits cleanly in time without rushing).
+5. For each segment provide:
+   - "start": float seconds (e.g. 0.4)
+   - "end": float seconds (e.g. 3.6)
+   - "gender": "male" or "female" (based on the speaker's voice)
+   - "hindi": natural Hindi in Devanagari script (for both neural Hindi voice dubbing and Devanagari subtitles)
+   - "hinglish": same line in clean Roman Hinglish (e.g. "Bhai ye kya kar diya tune!")
+
+Return ONLY valid JSON:
+{{
+  "detected_language": "English",
+  "is_already_hindi": false,
+  "segments": [
+    {{"start": 0.4, "end": 3.2, "gender": "male", "hindi": "भाई, यह क्या कर दिया तुमने?", "hinglish": "Bhai, yeh kya kar diya tumne?"}}
+  ]
+}}"""
+        res = call_gemini_with_audio(tmp_mp3, prompt, temperature=0.35)
+        if isinstance(res, dict) and isinstance(res.get("segments"), list):
+            return res
+    except Exception as e:
+        print(f"Translate AI error: {e}")
+    finally:
+        if os.path.isfile(tmp_mp3):
+            os.remove(tmp_mp3)
+    return None
+
+def synth_hindi_tts(text, gender, out_mp3):
+    voice = "hi-IN-SwaraNeural" if str(gender).lower().startswith("f") else "hi-IN-MadhurNeural"
+    try:
+        import edge_tts
+        async def _run():
+            comm = edge_tts.Communicate(text, voice, rate="+4%")
+            await comm.save(out_mp3)
+        asyncio.run(_run())
+        if os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 300:
+            return True
+    except Exception as e:
+        print(f"edge-tts fallback ({e})")
+    try:
+        from gtts import gTTS
+        gTTS(text=text, lang="hi", slow=False).save(out_mp3)
+        return os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 300
+    except Exception as e:
+        print(f"TTS failed for segment: {e}")
+        return False
+
+def read_pcm_mono(path, sr=44100, atempo=None):
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", path, "-vn"]
+    if atempo and atempo > 1.01:
+        filters = []
+        r = atempo
+        while r > 2.0:
+            filters.append("atempo=2.0")
+            r /= 2.0
+        filters.append(f"atempo={r:.3f}")
+        cmd += ["-af", ",".join(filters)]
+    cmd += ["-ac", "1", "-ar", str(sr), "-f", "s16le", "-"]
+    p = subprocess.run(cmd, capture_output=True)
+    if p.returncode != 0 or not p.stdout:
+        return array.array("h")
+    buf = array.array("h")
+    buf.frombytes(p.stdout[:len(p.stdout) - (len(p.stdout) % 2)])
+    return buf
+
+def mix_dub_audio(clip_mp4, segments, clip_dur, out_wav):
+    sr = 44100
+    orig = read_pcm_mono(clip_mp4, sr=sr)
+    total_s = max(len(orig), int(clip_dur * sr))
+    if len(orig) < total_s:
+        orig.extend([0] * (total_s - len(orig)))
+
+    dub_f = array.array("f", [0.0] * total_s)
+    active_spans = []
+    clean_segs = []
+    for s in segments:
+        txt = str(s.get("hindi", "")).strip()
+        if not txt:
+            continue
+        st = max(0.0, min(clip_dur - 0.2, parse_ts(s.get("start", 0))))
+        en = max(st + 0.4, min(clip_dur, parse_ts(s.get("end", st + 2.0))))
+        clean_segs.append((st, en, txt, s.get("gender", "male")))
+    clean_segs.sort(key=lambda x: x[0])
+
+    last_end_s = 0
+    for idx, (st, en, txt, gender) in enumerate(clean_segs):
+        tmp_tts = f"tmp_tts_{idx}.mp3"
+        if not synth_hindi_tts(txt, gender, tmp_tts):
+            continue
+        tts_dur = probe_duration(tmp_tts)
+        next_st = clean_segs[idx + 1][0] if idx + 1 < len(clean_segs) else clip_dur
+        slot = max(en - st, min(next_st - st - 0.06, (en - st) + 0.8))
+        slot = max(0.45, slot)
+        atempo = None
+        if tts_dur > slot and tts_dur > 0.2:
+            atempo = min(1.42, tts_dur / max(0.35, slot))
+        pcm = read_pcm_mono(tmp_tts, sr=sr, atempo=atempo)
+        if os.path.isfile(tmp_tts):
+            os.remove(tmp_tts)
+        if not pcm:
+            continue
+        peak = max(abs(x) for x in pcm) or 1
+        gain = min(2.2, 26000.0 / peak)
+        place_s = max(int(st * sr), last_end_s + int(0.04 * sr))
+        if place_s >= total_s:
+            break
+        end_s = min(total_s, place_s + len(pcm))
+        for k in range(end_s - place_s):
+            dub_f[place_s + k] += pcm[k] * gain
+        active_spans.append((place_s, end_s))
+        last_end_s = end_s
+
+    if not active_spans:
+        return False
+
+    block = 441
+    n_blocks = (total_s + block - 1) // block
+    duck = [0.58] * n_blocks
+    pad_b = 12
+    for s0, s1 in active_spans:
+        b0 = max(0, (s0 // block) - pad_b)
+        b1 = min(n_blocks, (s1 // block) + pad_b)
+        for b in range(b0, b1):
+            duck[b] = 0.09
+    for _ in range(3):
+        sm = duck[:]
+        for b in range(1, n_blocks - 1):
+            sm[b] = (duck[b - 1] + duck[b] * 2.0 + duck[b + 1]) * 0.25
+        duck = sm
+
+    out_pcm = array.array("h", [0] * total_s)
+    for i in range(total_s):
+        v = orig[i] * duck[i // block] + dub_f[i]
+        if v > 32000.0:
+            v = 32000.0
+        elif v < -32000.0:
+            v = -32000.0
+        out_pcm[i] = int(v)
+
+    with wave.open(out_wav, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(out_pcm.tobytes())
+    return True
+
+def wrap_sub_line(text, max_chars=34):
+    words = text.split()
+    lines, cur = [], ""
+    for w in words:
+        t = (cur + " " + w).strip()
+        if len(t) > max_chars and cur:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = t
+    if cur:
+        lines.append(cur)
+    return r"\N".join(lines[:2])
+
+def build_ass_subtitles(segments, W, H, box_y, box_h, aspect_raw, use_hinglish, out_ass):
+    sc = W / 720.0
+    font_size = int(round(36 * sc))
+    font_name = "DejaVu Sans" if use_hinglish else "Noto Sans Devanagari"
+    if aspect_raw.startswith("9:16"):
+        margin_v = int(round(210 * sc))
+    else:
+        margin_v = max(int(round(80 * sc)), (H - (box_y + box_h)) + int(round(22 * sc)))
+
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {W}
+PlayResY: {H}
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,{font_name},{font_size},&H0000FFFF,&H00FFFFFF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,3,2,2,36,36,{margin_v},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    ev_lines = []
+    for s in segments:
+        raw_txt = str(s.get("hinglish" if use_hinglish else "hindi") or s.get("hindi") or "").strip()
+        if not raw_txt:
+            continue
+        clean_txt = raw_txt.replace("{", "(").replace("}", ")").replace("\n", " ")
+        st = max(0.0, parse_ts(s.get("start", 0)))
+        en = max(st + 0.5, parse_ts(s.get("end", st + 2.0)))
+        wrapped = wrap_sub_line(clean_txt, max_chars=30 if use_hinglish else 34)
+        ev_lines.append(f"Dialogue: 0,{fmt_ass_time(st)},{fmt_ass_time(en)},Default,,0,0,0,,{wrapped}")
+
+    if not ev_lines:
+        return False
+    open(out_ass, "w", encoding="utf-8").write(header + "\n".join(ev_lines) + "\n")
+    return True
+
+def apply_hindi_translation(clip_mp4, mode, W, H, box_y, box_h, aspect_raw):
+    if mode == "off":
+        return
+    clip_dur = probe_duration(clip_mp4)
+    if clip_dur < 1.0:
+        return
+    tr = ai_detect_and_translate_clip(clip_mp4, clip_dur)
+    if not tr:
+        return
+
+    det_lang = str(tr.get("detected_language", "Unknown")).strip()
+    is_hindi = bool(tr.get("is_already_hindi", False))
+    segments = tr.get("segments", [])
+    print(f"  -> Auto-Detected Language: {det_lang} (already_hindi={is_hindi}) | Segments: {len(segments)}")
+    if not segments:
+        return
+
+    want_dub = mode in ("dub_hindi_auto", "dub_and_sub_hindi", "dub_and_sub_hinglish")
+    want_sub = mode in ("dub_and_sub_hindi", "dub_and_sub_hinglish", "sub_hindi_only", "sub_hinglish_only")
+    use_hinglish = "hinglish" in mode
+
+    if want_dub and is_hindi:
+        print("  -> Audio is already Hindi! Keeping original Hindi voice (skipping AI dub).")
+        want_dub = False
+
+    dub_wav = "tmp_dub_mix.wav"
+    ass_file = "tmp_subs.ass"
+    has_dub = False
+    has_sub = False
+
+    if want_dub:
+        has_dub = mix_dub_audio(clip_mp4, segments, clip_dur, dub_wav)
+    if want_sub:
+        has_sub = build_ass_subtitles(segments, W, H, box_y, box_h, aspect_raw, use_hinglish, ass_file)
+
+    if not (has_dub or has_sub):
+        return
+
+    tmp_out = clip_mp4 + ".tr.mp4"
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", clip_mp4]
+    if has_dub:
+        cmd += ["-i", dub_wav]
+    if has_sub:
+        cmd += ["-vf", f"ass={ass_file},format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-threads", "0"]
+    else:
+        cmd += ["-c:v", "copy"]
+
+    if has_dub:
+        cmd += ["-map", "0:v:0", "-map", "1:a:0", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "128k", "-shortest"]
+    else:
+        cmd += ["-map", "0:v:0", "-map", "0:a?", "-c:a", "copy"]
+
+    cmd += ["-movflags", "+faststart", tmp_out]
+    subprocess.run(cmd, check=True)
+    os.replace(tmp_out, clip_mp4)
+    for f in (dub_wav, ass_file):
+        if os.path.isfile(f):
+            os.remove(f)
+    tags = []
+    if has_dub:
+        tags.append("Hindi AI Dub")
+    if has_sub:
+        tags.append("Hinglish Subs" if use_hinglish else "Hindi Subs")
+    print(f"  -> Applied: {' + '.join(tags)} [{det_lang} -> Hindi]")
 
 def snap_to_cut(t, cuts):
     if not cuts:
@@ -472,7 +770,7 @@ def tokenize_text_and_emojis(text):
             i += 1
     return tokens
 
-def fetch_emoji_png(cluster, style):
+def fetch_emoji_png(cluster, style="ios"):
     cps = [f"{ord(c):x}" for c in cluster]
     full_hex = "-".join(cps)
     no_fe0f = "-".join(h for h in cps if h != "fe0f")
@@ -496,7 +794,7 @@ def fetch_emoji_png(cluster, style):
             continue
     return None
 
-def make_overlay_png(out_png, W, H, box_y, box_h, caption, watermark, emoji_style):
+def make_overlay_png(out_png, W, H, box_y, box_h, caption, watermark, emoji_style="ios"):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     sc = W / 720.0
@@ -574,7 +872,7 @@ def make_overlay_png(out_png, W, H, box_y, box_h, caption, watermark, emoji_styl
 
     img.save(out_png)
 
-def render_clip(src, vw, vh, has_audio, idx, st, en, teaser_st, caption, watermark, emoji_style, aspect_raw, face_zoom_raw, tag):
+def render_clip(src, vw, vh, has_audio, idx, st, en, teaser_st, caption, watermark, hindi_mode, aspect_raw, face_zoom_raw, tag):
     dur = max(1.0, en - st)
     res_h = "540" if "540" in aspect_raw else ("1080" if "1080" in aspect_raw else "720")
     W, H = {"540": (540, 960), "720": (720, 1280), "1080": (1080, 1920)}[res_h]
@@ -613,7 +911,7 @@ def render_clip(src, vw, vh, has_audio, idx, st, en, teaser_st, caption, waterma
     use_ov = bool(caption.strip() or watermark.strip())
     ov = f"ov_{idx}.png"
     if use_ov:
-        make_overlay_png(ov, W, H, box_y, box_h, caption, watermark, emoji_style)
+        make_overlay_png(ov, W, H, box_y, box_h, caption, watermark, emoji_style="ios")
 
     fade_out_t = max(0.2, dur - 0.25)
     audio_fx = f"loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100,afade=t=in:d=0.15,afade=t=out:st={fade_out_t:.2f}:d=0.20"
@@ -654,6 +952,8 @@ def render_clip(src, vw, vh, has_audio, idx, st, en, teaser_st, caption, waterma
     subprocess.run(cmd, check=True)
     if use_ov and os.path.isfile(ov):
         os.remove(ov)
+    if has_audio and hindi_mode != "off":
+        apply_hindi_translation(out_mp4, hindi_mode, W, H, box_y, box_h, aspect_raw)
     print(f"Done: {out_mp4} ({fmt_ts(st)} -> {fmt_ts(en)}) | Caption: {caption}")
 
 def main():
@@ -664,7 +964,7 @@ def main():
     clips_raw = os.environ.get("CLIPS", "")
     cap_def = os.environ.get("CAPTION", "auto").strip()
     wm = os.environ.get("WATERMARK", "")
-    em_style = os.environ.get("EMOJI_STYLE", "ios").strip().lower()
+    hindi_mode = os.environ.get("HINDI_TRANSLATE", "off").strip().lower()
     am = os.environ.get("ASPECT_MODE", "1:1")
     fz = os.environ.get("FACE_ZOOM", "0.84 (Default)")
 
@@ -730,7 +1030,7 @@ def main():
                 cap = fallback_caption(ctype, used_hooks, i)
         else:
             used_hooks.add(cap)
-        render_clip(src, vw, vh, has_audio, i, st, en, ts, cap, wm, em_style, am, fz, tag)
+        render_clip(src, vw, vh, has_audio, i, st, en, ts, cap, wm, hindi_mode, am, fz, tag)
 
 if __name__ == "__main__":
     main()
