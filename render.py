@@ -1,4 +1,5 @@
-import os, re, glob, json, math, wave, array, base64, asyncio, subprocess, urllib.request, urllib.error
+import os, re, glob, json, math, time, datetime, wave, array, base64, asyncio, subprocess, urllib.request, urllib.error
+import requests
 from PIL import Image, ImageDraw, ImageFont
 
 OUT_DIR = "exports"
@@ -6,7 +7,17 @@ EMOJI_CACHE = "emoji_cache"
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(EMOJI_CACHE, exist_ok=True)
 
+IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+VIRAL_SLOTS_IST = [
+    (9, 2, "Morning Scroll Peak (9:02 AM IST)"),
+    (13, 2, "Afternoon Lunch Peak (1:02 PM IST)"),
+    (18, 2, "Evening Break Peak (6:02 PM IST)"),
+    (20, 2, "Prime Viral Peak #1 (8:02 PM IST)"),
+    (21, 32, "Dinner & Night Binge Peak (9:32 PM IST)"),
+]
+
 _CACHED_MODELS = None
+_YT_ACCESS_TOKEN = None
 
 def parse_ts(t):
     t = str(t).strip()
@@ -24,9 +35,7 @@ def fmt_ass_time(sec):
     h = int(sec // 3600)
     m = int((sec % 3600) // 60)
     s = int(sec % 60)
-    cs = int(round((sec - int(sec)) * 100))
-    if cs >= 100:
-        cs = 99
+    cs = min(99, int(round((sec - int(sec)) * 100)))
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 def parse_tg_url(url):
@@ -262,9 +271,9 @@ def ai_analyze_episode_audio(src, total_dur, clip_type, plen, max_cnt, dynamic_o
     min_len = max(25, int(plen * 0.72))
     max_len = min(130, int(plen * 1.25))
 
-    prompt = f"""You are an elite Indian Instagram Reels editor for viral Indian pages.
+    prompt = f"""You are an elite Indian Instagram Reels & YouTube Shorts editor.
 Listen carefully to the FULL audio of this video (total duration {fmt_ts(total_dur)} / {int(total_dur)} seconds).
-First AUTO-DETECT the spoken language (it could be Hindi, English, Marathi, Tamil, Telugu, Malayalam, Kannada, Punjabi, Korean, Japanese, Spanish, etc.). Understand every dialogue, emotion, joke, shock moment, and punchline regardless of the original language.
+First AUTO-DETECT the spoken language (Hindi, English, Marathi, Tamil, Telugu, Malayalam, Kannada, Punjabi, Korean, Japanese, etc.). Understand every dialogue, emotion, joke, shock moment, and punchline.
 
 Pick the {target_count} for clip style: "{clip_type}".
 
@@ -278,13 +287,13 @@ STRICT EDITING RULES:
    - punchline: sharp savage comeback, roast, or sudden twist at the end.
    - serious: emotional, heartwarming, or deep life-lesson moment.
 5. Also pick "teaser_start" (MM:SS timestamp INSIDE that clip where the single funniest/most shocking 2.5s moment occurs).
-6. BESPOKE CAPTION RULE (MOST IMPORTANT):
-   - Analyze THAT EXACT CLIP's dialogues/characters and write 1 ultra-catchy, viral Hinglish top caption (5 to 9 words + 1-2 matching emojis) — even if the source audio is in English or another language!
-   - It MUST specifically reference what actually happens in THAT clip, create curiosity WITHOUT spoiling the final punchline, and sound like a top Indian Reels page.
+6. BESPOKE CAPTION & HASHTAGS RULE:
+   - Analyze THAT EXACT CLIP's dialogues/characters and write 1 ultra-catchy Hinglish top caption (5 to 9 words + 1-2 matching emojis).
+   - Also return 5 relevant trending hashtags in "hashtags" (e.g. "#reels #shorts #viral #comedy #trending").
    - NEVER use generic fillers like "Yeh scene dekh kar hasi nahi rukegi" or "End tak dekho asli maza wahi hai".
 
 Return ONLY a JSON object:
-{{"detected_language": "English", "clips": [{{"start": "03:18", "end": "04:04", "teaser_start": "03:58", "caption": "Interview me aisa jawab diya sab shock 😱🔥"}}]}}"""
+{{"detected_language": "Hindi", "clips": [{{"start": "03:18", "end": "04:04", "teaser_start": "03:58", "caption": "Bhide ke ghar ke bahar goni me kya nikla 😱😂", "hashtags": "#reels #shorts #comedy #viral #trending"}}]}}"""
 
     res = call_gemini_with_audio(mp3_path, prompt)
     if os.path.isfile(mp3_path):
@@ -313,7 +322,8 @@ Return ONLY a JSON object:
                 raw_ts = parse_ts(item.get("teaser_start")) if item.get("teaser_start") else (en - 6.0)
                 ts = min(max(st + 4.0, raw_ts), max(st + 4.0, en - 3.0))
             cap = " ".join(str(item.get("caption", "")).split())
-            picked.append((st, en, ts, cap))
+            tags = " ".join(str(item.get("hashtags", "")).split()) or "#shorts #reels #viral #trending"
+            picked.append((st, en, ts, cap, tags))
         except Exception:
             continue
 
@@ -348,33 +358,21 @@ Return ONLY JSON: {{"detected_language": "...", "caption": "..."}}"""
     return None
 
 def ai_detect_and_translate_clip(clip_mp4, clip_dur):
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
+    if not os.environ.get("GEMINI_API_KEY", "").strip():
         print("TRANSLATE SKIPPED: GEMINI_API_KEY missing!")
         return None
     tmp_mp3 = "clip_tr.mp3"
     try:
         extract_mp3(clip_mp4, tmp_mp3, bitrate="32k")
         prompt = f"""Listen carefully to this {clip_dur:.1f}-second video clip audio.
-1. AUTO-DETECT the primary spoken language (e.g., English, Tamil, Telugu, Malayalam, Kannada, Marathi, Gujarati, Punjabi, Bengali, Japanese, Korean, Spanish, Hindi, etc.).
+1. AUTO-DETECT the primary spoken language (English, Tamil, Telugu, Malayalam, Kannada, Marathi, Gujarati, Punjabi, Bengali, Japanese, Korean, Spanish, Hindi, etc.).
 2. Set "is_already_hindi" to true ONLY if the spoken audio is already predominantly Hindi/Hinglish. Otherwise false.
 3. Transcribe and translate EVERY spoken dialogue segment into natural, conversational, punchy Hindi (how Indians actually speak in real life / Reels — preserve comedy timing, slang, emotion; NEVER robotic literal translation!).
-4. Keep each segment concise (matched to the speaking duration so Hindi voice dubbing fits cleanly in time without rushing).
-5. For each segment provide:
-   - "start": float seconds (e.g. 0.4)
-   - "end": float seconds (e.g. 3.6)
-   - "gender": "male" or "female" (based on the speaker's voice)
-   - "hindi": natural Hindi in Devanagari script (for both neural Hindi voice dubbing and Devanagari subtitles)
-   - "hinglish": same line in clean Roman Hinglish (e.g. "Bhai ye kya kar diya tune!")
+4. Keep each segment concise so Hindi voice dubbing fits cleanly in time without rushing.
+5. For each segment provide: "start" (float sec), "end" (float sec), "gender" ("male" or "female"), "hindi" (Devanagari), "hinglish" (clean Roman Hinglish).
 
 Return ONLY valid JSON:
-{{
-  "detected_language": "English",
-  "is_already_hindi": false,
-  "segments": [
-    {{"start": 0.4, "end": 3.2, "gender": "male", "hindi": "भाई, यह क्या कर दिया तुमने?", "hinglish": "Bhai, yeh kya kar diya tumne?"}}
-  ]
-}}"""
+{{"detected_language": "English", "is_already_hindi": false, "segments": [{{"start": 0.4, "end": 3.2, "gender": "male", "hindi": "भाई, यह क्या कर दिया तुमने?", "hinglish": "Bhai, yeh kya kar diya tumne?"}}]}}"""
         res = call_gemini_with_audio(tmp_mp3, prompt, temperature=0.35)
         if isinstance(res, dict) and isinstance(res.get("segments"), list):
             return res
@@ -431,8 +429,7 @@ def mix_dub_audio(clip_mp4, segments, clip_dur, out_wav):
         orig.extend([0] * (total_s - len(orig)))
 
     dub_f = array.array("f", [0.0] * total_s)
-    active_spans = []
-    clean_segs = []
+    active_spans, clean_segs = [], []
     for s in segments:
         txt = str(s.get("hindi", "")).strip()
         if not txt:
@@ -449,11 +446,8 @@ def mix_dub_audio(clip_mp4, segments, clip_dur, out_wav):
             continue
         tts_dur = probe_duration(tmp_tts)
         next_st = clean_segs[idx + 1][0] if idx + 1 < len(clean_segs) else clip_dur
-        slot = max(en - st, min(next_st - st - 0.06, (en - st) + 0.8))
-        slot = max(0.45, slot)
-        atempo = None
-        if tts_dur > slot and tts_dur > 0.2:
-            atempo = min(1.42, tts_dur / max(0.35, slot))
+        slot = max(0.45, max(en - st, min(next_st - st - 0.06, (en - st) + 0.8)))
+        atempo = min(1.42, tts_dur / max(0.35, slot)) if (tts_dur > slot and tts_dur > 0.2) else None
         pcm = read_pcm_mono(tmp_tts, sr=sr, atempo=atempo)
         if os.path.isfile(tmp_tts):
             os.remove(tmp_tts)
@@ -476,11 +470,8 @@ def mix_dub_audio(clip_mp4, segments, clip_dur, out_wav):
     block = 441
     n_blocks = (total_s + block - 1) // block
     duck = [0.58] * n_blocks
-    pad_b = 12
     for s0, s1 in active_spans:
-        b0 = max(0, (s0 // block) - pad_b)
-        b1 = min(n_blocks, (s1 // block) + pad_b)
-        for b in range(b0, b1):
+        for b in range(max(0, (s0 // block) - 12), min(n_blocks, (s1 // block) + 12)):
             duck[b] = 0.09
     for _ in range(3):
         sm = duck[:]
@@ -491,11 +482,7 @@ def mix_dub_audio(clip_mp4, segments, clip_dur, out_wav):
     out_pcm = array.array("h", [0] * total_s)
     for i in range(total_s):
         v = orig[i] * duck[i // block] + dub_f[i]
-        if v > 32000.0:
-            v = 32000.0
-        elif v < -32000.0:
-            v = -32000.0
-        out_pcm[i] = int(v)
+        out_pcm[i] = 32000 if v > 32000.0 else (-32000 if v < -32000.0 else int(v))
 
     with wave.open(out_wav, "wb") as wf:
         wf.setnchannels(1)
@@ -505,9 +492,8 @@ def mix_dub_audio(clip_mp4, segments, clip_dur, out_wav):
     return True
 
 def wrap_sub_line(text, max_chars=34):
-    words = text.split()
     lines, cur = [], ""
-    for w in words:
+    for w in text.split():
         t = (cur + " " + w).strip()
         if len(t) > max_chars and cur:
             lines.append(cur)
@@ -518,14 +504,11 @@ def wrap_sub_line(text, max_chars=34):
         lines.append(cur)
     return r"\N".join(lines[:2])
 
-def build_ass_subtitles(segments, W, H, box_y, box_h, aspect_raw, use_hinglish, out_ass):
+def build_ass_subtitles(segments, W, H, box_y, box_h, frame_style, use_hinglish, out_ass):
     sc = W / 720.0
     font_size = int(round(36 * sc))
     font_name = "DejaVu Sans" if use_hinglish else "Noto Sans Devanagari"
-    if aspect_raw.startswith("9:16"):
-        margin_v = int(round(210 * sc))
-    else:
-        margin_v = max(int(round(80 * sc)), (H - (box_y + box_h)) + int(round(22 * sc)))
+    margin_v = int(round(210 * sc)) if frame_style.startswith("9:16") else max(int(round(80 * sc)), (H - (box_y + box_h)) + int(round(22 * sc)))
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -556,7 +539,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     open(out_ass, "w", encoding="utf-8").write(header + "\n".join(ev_lines) + "\n")
     return True
 
-def apply_hindi_translation(clip_mp4, mode, W, H, box_y, box_h, aspect_raw):
+def apply_hindi_translation(clip_mp4, mode, W, H, box_y, box_h, frame_style):
     if mode == "off":
         return
     clip_dur = probe_duration(clip_mp4)
@@ -581,16 +564,9 @@ def apply_hindi_translation(clip_mp4, mode, W, H, box_y, box_h, aspect_raw):
         print("  -> Audio is already Hindi! Keeping original Hindi voice (skipping AI dub).")
         want_dub = False
 
-    dub_wav = "tmp_dub_mix.wav"
-    ass_file = "tmp_subs.ass"
-    has_dub = False
-    has_sub = False
-
-    if want_dub:
-        has_dub = mix_dub_audio(clip_mp4, segments, clip_dur, dub_wav)
-    if want_sub:
-        has_sub = build_ass_subtitles(segments, W, H, box_y, box_h, aspect_raw, use_hinglish, ass_file)
-
+    dub_wav, ass_file = "tmp_dub_mix.wav", "tmp_subs.ass"
+    has_dub = mix_dub_audio(clip_mp4, segments, clip_dur, dub_wav) if want_dub else False
+    has_sub = build_ass_subtitles(segments, W, H, box_y, box_h, frame_style, use_hinglish, ass_file) if want_sub else False
     if not (has_dub or has_sub):
         return
 
@@ -602,24 +578,300 @@ def apply_hindi_translation(clip_mp4, mode, W, H, box_y, box_h, aspect_raw):
         cmd += ["-vf", f"ass={ass_file},format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-threads", "0"]
     else:
         cmd += ["-c:v", "copy"]
-
     if has_dub:
         cmd += ["-map", "0:v:0", "-map", "1:a:0", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "128k", "-shortest"]
     else:
         cmd += ["-map", "0:v:0", "-map", "0:a?", "-c:a", "copy"]
-
     cmd += ["-movflags", "+faststart", tmp_out]
     subprocess.run(cmd, check=True)
     os.replace(tmp_out, clip_mp4)
     for f in (dub_wav, ass_file):
         if os.path.isfile(f):
             os.remove(f)
-    tags = []
-    if has_dub:
-        tags.append("Hindi AI Dub")
-    if has_sub:
-        tags.append("Hinglish Subs" if use_hinglish else "Hindi Subs")
+    tags = (["Hindi AI Dub"] if has_dub else []) + (["Hinglish Subs" if use_hinglish else "Hindi Subs"] if has_sub else [])
     print(f"  -> Applied: {' + '.join(tags)} [{det_lang} -> Hindi]")
+
+# ================= BEST VIRAL TIME SCHEDULER (IST) =================
+
+def get_target_viral_time_ist(upload_time_mode, clip_idx=1):
+    now_ist = datetime.datetime.now(IST)
+    mode = (upload_time_mode or "immediate").strip().lower()
+    if mode == "immediate":
+        return None, "Immediate (Right Now)"
+
+    fixed_map = {
+        "morning_9am_ist": (9, 2, "Morning Scroll Peak (9:02 AM IST)"),
+        "afternoon_1pm_ist": (13, 2, "Afternoon Lunch Peak (1:02 PM IST)"),
+        "evening_6pm_ist": (18, 2, "Evening Break Peak (6:02 PM IST)"),
+        "prime_8pm_ist": (20, 2, "Prime Viral Peak #1 (8:02 PM IST)"),
+        "night_9_30pm_ist": (21, 32, "Dinner & Night Peak (9:32 PM IST)"),
+    }
+
+    if mode in fixed_map:
+        hh, mm, label = fixed_map[mode]
+        base = now_ist.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if base <= now_ist + datetime.timedelta(minutes=2):
+            base += datetime.timedelta(days=1)
+        target = base + datetime.timedelta(minutes=90 * (clip_idx - 1))
+        return target, f"{label} -> {target.strftime('%d %b %I:%M %p IST')}"
+
+    upcoming = []
+    for day_offset in (0, 1, 2):
+        day_dt = now_ist + datetime.timedelta(days=day_offset)
+        for hh, mm, label in VIRAL_SLOTS_IST:
+            cand = day_dt.replace(hour=hh, minute=mm, second=0, microsecond=0)
+            if cand > now_ist + datetime.timedelta(minutes=3):
+                upcoming.append((cand, label))
+    upcoming.sort(key=lambda x: x[0])
+    pick_idx = min(len(upcoming) - 1, max(0, clip_idx - 1))
+    target, label = upcoming[pick_idx]
+    return target, f"Auto Viral Slot: {label} -> {target.strftime('%d %b %I:%M %p IST')}"
+
+def wait_until_viral_slot(target_ist, max_wait_sec=18000):
+    if target_ist is None:
+        return
+    now_ist = datetime.datetime.now(IST)
+    wait_sec = (target_ist - now_ist).total_seconds()
+    if wait_sec <= 5:
+        return
+    if wait_sec > max_wait_sec:
+        print(f"  -> NOTE: Target slot ({target_ist.strftime('%d %b %I:%M %p IST')}) is >5h away; capping wait to 5h so GitHub runner stays within limit.")
+        wait_sec = max_wait_sec
+    mins = int(round(wait_sec / 60))
+    print(f"  -> VIRAL TIME HOLD: Waiting {mins} min(s) until {target_ist.strftime('%I:%M %p IST')} for peak reach...")
+    deadline = time.time() + wait_sec
+    while True:
+        rem = deadline - time.time()
+        if rem <= 0:
+            break
+        step = min(600, rem)
+        time.sleep(step)
+        rem_after = deadline - time.time()
+        if rem_after > 30:
+            cur_ist = datetime.datetime.now(IST).strftime("%I:%M %p IST")
+            print(f"     [Viral Timer] Current: {cur_ist} | Uploading in {int(round(rem_after / 60))} min(s)...")
+
+# ================= AUTO UPLOAD ENGINE (YOUTUBE + INSTAGRAM) =================
+
+def get_youtube_access_token():
+    global _YT_ACCESS_TOKEN
+    if _YT_ACCESS_TOKEN:
+        return _YT_ACCESS_TOKEN
+    cid = os.environ.get("YT_CLIENT_ID", "").strip()
+    csec = os.environ.get("YT_CLIENT_SECRET", "").strip()
+    rtok = os.environ.get("YT_REFRESH_TOKEN", "").strip()
+    if not (cid and csec and rtok):
+        print("  -> YOUTUBE UPLOAD SKIPPED: YT_CLIENT_ID / YT_CLIENT_SECRET / YT_REFRESH_TOKEN secret missing!")
+        return None
+    r = requests.post(
+        "https://oauth2.googleapis.com/token",
+        data={
+            "client_id": cid,
+            "client_secret": csec,
+            "refresh_token": rtok,
+            "grant_type": "refresh_token",
+        },
+        timeout=30,
+    )
+    if r.status_code != 200:
+        print(f"  -> YOUTUBE AUTH ERROR ({r.status_code}): {r.text[:250]}")
+        return None
+    _YT_ACCESS_TOKEN = r.json().get("access_token")
+    return _YT_ACCESS_TOKEN
+
+def upload_to_youtube(mp4_path, caption, hashtags, privacy="public", publish_at_ist=None):
+    token = get_youtube_access_token()
+    if not token:
+        return False
+    clean_title = (caption.strip() or "Viral Moment 🔥")
+    if "#shorts" not in clean_title.lower():
+        base_t = clean_title[:88].strip()
+        title = f"{base_t} #shorts"
+    else:
+        title = clean_title[:98]
+    tags_line = hashtags if "#shorts" in hashtags.lower() else f"#shorts {hashtags}"
+    desc = f"{clean_title}\n\n{tags_line}".strip()
+    tag_list = [t.lstrip("#") for t in tags_line.split() if t.startswith("#")][:12] or ["shorts", "viral", "reels"]
+
+    status_obj = {
+        "privacyStatus": privacy,
+        "selfDeclaredMadeForKids": False,
+    }
+    sched_note = privacy
+    if publish_at_ist is not None and privacy == "public":
+        now_ist = datetime.datetime.now(IST)
+        if (publish_at_ist - now_ist).total_seconds() >= 1140:
+            iso_utc = publish_at_ist.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            status_obj["privacyStatus"] = "private"
+            status_obj["publishAt"] = iso_utc
+            sched_note = f"scheduled for {publish_at_ist.strftime('%d %b %I:%M %p IST')}"
+
+    meta = {
+        "snippet": {
+            "title": title,
+            "description": desc,
+            "tags": tag_list,
+            "categoryId": "24",
+        },
+        "status": status_obj,
+    }
+    fsize = os.path.getsize(mp4_path)
+    init_r = requests.post(
+        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Length": str(fsize),
+            "X-Upload-Content-Type": "video/mp4",
+        },
+        data=json.dumps(meta),
+        timeout=45,
+    )
+    if init_r.status_code not in (200, 201):
+        print(f"  -> YOUTUBE INIT ERROR ({init_r.status_code}): {init_r.text[:250]}")
+        return False
+    upload_url = init_r.headers.get("Location")
+    if not upload_url:
+        print("  -> YOUTUBE ERROR: No resumable upload URL returned.")
+        return False
+    with open(mp4_path, "rb") as fh:
+        up_r = requests.put(
+            upload_url,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "video/mp4",
+                "Content-Length": str(fsize),
+            },
+            data=fh,
+            timeout=300,
+        )
+    if up_r.status_code in (200, 201):
+        vid_id = up_r.json().get("id", "")
+        print(f"  -> YOUTUBE UPLOADED ({sched_note}): https://youtube.com/shorts/{vid_id}")
+        return True
+    print(f"  -> YOUTUBE UPLOAD ERROR ({up_r.status_code}): {up_r.text[:250]}")
+    return False
+
+def host_temp_public_mp4(mp4_path):
+    try:
+        with open(mp4_path, "rb") as fh:
+            r = requests.post(
+                "https://litterbox.catbox.moe/resources/internals/api.php",
+                data={"reqtype": "fileupload", "time": "1h"},
+                files={"fileToUpload": (os.path.basename(mp4_path), fh, "video/mp4")},
+                timeout=180,
+            )
+        url = r.text.strip()
+        if r.status_code == 200 and url.startswith("https://"):
+            return url
+    except Exception as e:
+        print(f"  -> Temp host 1 note: {e}")
+    try:
+        with open(mp4_path, "rb") as fh:
+            r = requests.post(
+                "https://tmpfiles.org/api/v1/upload",
+                files={"file": (os.path.basename(mp4_path), fh, "video/mp4")},
+                timeout=180,
+            )
+        j = r.json()
+        raw_u = j.get("data", {}).get("url", "")
+        if raw_u:
+            return raw_u.replace("http://", "https://").replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
+    except Exception as e:
+        print(f"  -> Temp host 2 note: {e}")
+    return None
+
+def upload_to_instagram(mp4_path, caption, hashtags):
+    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+    ig_id = os.environ.get("IG_USER_ID", "").strip()
+    if not (token and ig_id):
+        print("  -> INSTAGRAM UPLOAD SKIPPED: IG_ACCESS_TOKEN / IG_USER_ID secret missing!")
+        return False
+
+    pub_url = host_temp_public_mp4(mp4_path)
+    if not pub_url:
+        print("  -> INSTAGRAM ERROR: Could not stage temporary HTTPS URL for Meta servers.")
+        return False
+
+    host = "https://graph.facebook.com/v25.0" if token.startswith("EAA") else "https://graph.instagram.com/v25.0"
+    ig_cap = f"{caption.strip()}\n\n{hashtags}".strip()[:2100]
+
+    cr = requests.post(
+        f"{host}/{ig_id}/media",
+        data={
+            "media_type": "REELS",
+            "video_url": pub_url,
+            "caption": ig_cap,
+            "share_to_feed": "true",
+            "access_token": token,
+        },
+        timeout=60,
+    )
+    if cr.status_code != 200 or "id" not in cr.json():
+        print(f"  -> INSTAGRAM CONTAINER ERROR ({cr.status_code}): {cr.text[:250]}")
+        return False
+    cid = cr.json()["id"]
+    print(f"  -> Instagram container created ({cid}). Waiting for Meta processing...")
+
+    status = "IN_PROGRESS"
+    for _ in range(36):
+        time.sleep(5)
+        sr = requests.get(
+            f"{host}/{cid}",
+            params={"fields": "status_code,status", "access_token": token},
+            timeout=30,
+        )
+        if sr.status_code == 200:
+            sj = sr.json()
+            status = sj.get("status_code", "")
+            if status == "FINISHED":
+                break
+            if status in ("ERROR", "EXPIRED"):
+                print(f"  -> INSTAGRAM PROCESSING FAILED: {sj}")
+                return False
+
+    if status != "FINISHED":
+        print(f"  -> INSTAGRAM TIMEOUT: Container stuck at {status}")
+        return False
+
+    pr = requests.post(
+        f"{host}/{ig_id}/media_publish",
+        data={"creation_id": cid, "access_token": token},
+        timeout=60,
+    )
+    if pr.status_code == 200 and "id" in pr.json():
+        now_str = datetime.datetime.now(IST).strftime("%d %b %I:%M %p IST")
+        print(f"  -> INSTAGRAM REEL PUBLISHED AT {now_str}! Media ID: {pr.json()['id']}")
+        return True
+    print(f"  -> INSTAGRAM PUBLISH ERROR ({pr.status_code}): {pr.text[:250]}")
+    return False
+
+def handle_auto_upload(mp4_path, caption, hashtags, mode, upload_time_mode, clip_idx):
+    if mode == "off":
+        return
+    target_ist, slot_desc = get_target_viral_time_ist(upload_time_mode, clip_idx)
+    print(f"  -> Upload Schedule Plan (Clip {clip_idx}): {slot_desc}")
+
+    want_yt = mode in ("youtube_public", "youtube_unlisted", "both_public", "both_yt_unlisted")
+    want_ig = mode in ("instagram", "both_public", "both_yt_unlisted")
+    yt_priv = "unlisted" if "unlisted" in mode else "public"
+
+    if want_yt and not want_ig and yt_priv == "public" and target_ist is not None:
+        if (target_ist - datetime.datetime.now(IST)).total_seconds() >= 1140:
+            upload_to_youtube(mp4_path, caption, hashtags, privacy="public", publish_at_ist=target_ist)
+            return
+
+    if target_ist is not None:
+        wait_until_viral_slot(target_ist)
+    elif clip_idx > 1:
+        time.sleep(15)
+
+    if want_yt:
+        upload_to_youtube(mp4_path, caption, hashtags, privacy=yt_priv, publish_at_ist=None)
+    if want_ig:
+        upload_to_instagram(mp4_path, caption, hashtags)
+
+# ================= CLIP SELECTION & VIDEO RENDERING =================
 
 def snap_to_cut(t, cuts):
     if not cuts:
@@ -679,10 +931,7 @@ def select_smart_clips_local(energies, cuts, total_dur, clip_type, plen, max_cnt
             score = (sum(1 for e in seg if p25 <= e <= p85)/len(seg))*5.0 + quiet_ratio*2.0 + (open_mean/med)*1.5 - (bursts/len(seg))*6.0
 
         st = max(0.0, snap_to_cut(idx * step, cuts))
-        if clip_type in ("viral_hook", "teaser_hook") and plen <= 56.0:
-            en_target = min(total_dur, max(st + 28.0, min(st + plen, st + (int(len(seg)*0.60) + tail_peak_rel)*step + 2.2)))
-        else:
-            en_target = min(total_dur, st + plen)
+        en_target = min(total_dur, max(st + 28.0, min(st + plen, st + (int(len(seg)*0.60) + tail_peak_rel)*step + 2.2))) if (clip_type in ("viral_hook", "teaser_hook") and plen <= 56.0) else min(total_dur, st + plen)
         en = min(total_dur, max(st + 20.0, snap_to_cut(en_target, cuts)))
 
         teaser_start = None
@@ -794,7 +1043,7 @@ def fetch_emoji_png(cluster, style="ios"):
             continue
     return None
 
-def make_overlay_png(out_png, W, H, box_y, box_h, caption, watermark, emoji_style="ios"):
+def make_overlay_png(out_png, W, H, box_y, box_h, caption, watermark):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     sc = W / 720.0
@@ -809,7 +1058,7 @@ def make_overlay_png(out_png, W, H, box_y, box_h, caption, watermark, emoji_styl
         parts, tw = [], 0
         for kind, val in tokens:
             if kind == "emoji":
-                eimg = fetch_emoji_png(val, emoji_style)
+                eimg = fetch_emoji_png(val, "ios")
                 if eimg is not None:
                     bb = eimg.getbbox()
                     if bb:
@@ -872,19 +1121,19 @@ def make_overlay_png(out_png, W, H, box_y, box_h, caption, watermark, emoji_styl
 
     img.save(out_png)
 
-def render_clip(src, vw, vh, has_audio, idx, st, en, teaser_st, caption, watermark, hindi_mode, aspect_raw, face_zoom_raw, tag):
+def render_clip(src, vw, vh, has_audio, idx, st, en, teaser_st, caption, hashtags, watermark, hindi_mode, frame_style, upload_mode, upload_time_mode, tag):
     dur = max(1.0, en - st)
-    res_h = "540" if "540" in aspect_raw else ("1080" if "1080" in aspect_raw else "720")
+    res_h = "540" if "540" in frame_style else ("1080" if "1080" in frame_style else "720")
     W, H = {"540": (540, 960), "720": (720, 1280), "1080": (1080, 1920)}[res_h]
-    face_fix = 0.75 if "0.75" in face_zoom_raw else (1.0 if "1.0" in face_zoom_raw else 0.84)
-    zoom = 1.4 if "1.4" in face_zoom_raw else (1.25 if "1.25" in face_zoom_raw else 1.0)
+    face_fix = 1.0 if ("Off" in frame_style or frame_style.startswith("9:16")) else 0.84
+    zoom = 1.4 if "1.4" in frame_style else (1.25 if "1.25" in frame_style else 1.0)
     eff_ar = (vw / max(1, vh)) * face_fix
 
-    if aspect_raw.startswith("1:1"):
+    if frame_style.startswith("1:1"):
         box_h = W
-    elif aspect_raw.startswith("4:3"):
+    elif frame_style.startswith("4:3"):
         box_h = int(round(W * 0.75))
-    elif aspect_raw.startswith("9:16"):
+    elif frame_style.startswith("9:16"):
         box_h = H
     else:
         box_h = min(H, int(round(W / max(0.2, eff_ar))))
@@ -911,7 +1160,7 @@ def render_clip(src, vw, vh, has_audio, idx, st, en, teaser_st, caption, waterma
     use_ov = bool(caption.strip() or watermark.strip())
     ov = f"ov_{idx}.png"
     if use_ov:
-        make_overlay_png(ov, W, H, box_y, box_h, caption, watermark, emoji_style="ios")
+        make_overlay_png(ov, W, H, box_y, box_h, caption, watermark)
 
     fade_out_t = max(0.2, dur - 0.25)
     audio_fx = f"loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100,afade=t=in:d=0.15,afade=t=out:st={fade_out_t:.2f}:d=0.20"
@@ -953,26 +1202,40 @@ def render_clip(src, vw, vh, has_audio, idx, st, en, teaser_st, caption, waterma
     if use_ov and os.path.isfile(ov):
         os.remove(ov)
     if has_audio and hindi_mode != "off":
-        apply_hindi_translation(out_mp4, hindi_mode, W, H, box_y, box_h, aspect_raw)
+        apply_hindi_translation(out_mp4, hindi_mode, W, H, box_y, box_h, frame_style)
     print(f"Done: {out_mp4} ({fmt_ts(st)} -> {fmt_ts(en)}) | Caption: {caption}")
+    handle_auto_upload(out_mp4, caption, hashtags, upload_mode, upload_time_mode, idx)
+
+def parse_clip_type_and_len(raw_ct):
+    s = raw_ct.strip().lower()
+    if "manual" in s:
+        return "manual", None
+    if "sequential" in s:
+        plen = 60.0 if "1 min" in s else 45.0
+        return "sequential", plen
+    for key in ("teaser_hook", "viral_hook", "comedy", "punchline", "serious"):
+        if key in s:
+            plen = 60.0 if "1 min" in s else 45.0
+            return key, plen
+    return "viral_hook", 45.0
 
 def main():
     url = os.environ["VIDEO_URL"]
-    ctype = os.environ.get("CLIP_TYPE", "viral_hook").strip().lower()
-    clen = os.environ.get("CLIP_LENGTH", "auto (35-55s)").strip().lower()
+    ctype, plen_opt = parse_clip_type_and_len(os.environ.get("CLIP_TYPE", "viral_hook (Auto 35-55s)"))
     craw = os.environ.get("CLIP_COUNT", "best hooks only").strip().lower()
     clips_raw = os.environ.get("CLIPS", "")
     cap_def = os.environ.get("CAPTION", "auto").strip()
     wm = os.environ.get("WATERMARK", "")
     hindi_mode = os.environ.get("HINDI_TRANSLATE", "off").strip().lower()
-    am = os.environ.get("ASPECT_MODE", "1:1")
-    fz = os.environ.get("FACE_ZOOM", "0.84 (Default)")
+    frame_style = os.environ.get("FRAME_STYLE", "1:1 (Face Fix 0.84)")
+    upload_mode = os.environ.get("AUTO_UPLOAD", "off").strip().lower()
+    upload_time_mode = os.environ.get("UPLOAD_TIME", "auto_viral_ist").strip().lower()
 
     src = download_source(url)
     vw, vh, total_dur, has_audio = probe_info(src)
-    dur_map = {"30 sec": 30.0, "45 sec": 45.0, "1 min": 60.0, "2 min": 120.0}
     auto_cap_mode = cap_def.lower() in ("", "auto")
     no_cap_mode = cap_def.lower() in ("off", "none")
+    default_tags = "#shorts #reels #viral #trending"
 
     jobs = []
     if ctype == "manual":
@@ -980,47 +1243,40 @@ def main():
             p = [s.strip() for s in item.split("|", 1)]
             cap = p[1].replace("{part}", str(i)) if len(p) > 1 else ("__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i))))
             t0, t1 = p[0].split("-", 1)
-            jobs.append((parse_ts(t0), parse_ts(t1), None, cap))
+            jobs.append((parse_ts(t0), parse_ts(t1), None, cap, default_tags))
     elif ctype in ("viral_hook", "teaser_hook", "comedy", "punchline", "serious"):
         dynamic_only = craw in ("best hooks only", "all")
         max_cnt = 30 if dynamic_only else max(1, min(30, int(re.sub(r"\D", "", craw) or "15")))
-        plen = dur_map.get(clen, 45.0)
+        plen = plen_opt or 45.0
 
         ai_picked = ai_analyze_episode_audio(src, total_dur, ctype, plen, max_cnt, dynamic_only) if has_audio else None
         if ai_picked:
-            for i, (st, en, ts, ai_cap) in enumerate(ai_picked, 1):
+            for i, (st, en, ts, ai_cap, ai_tags) in enumerate(ai_picked, 1):
                 cap = ai_cap if (auto_cap_mode and ai_cap) else ("__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i))))
-                jobs.append((st, en, ts, cap))
+                jobs.append((st, en, ts, cap, ai_tags))
         else:
             energies = analyze_audio(src, step=0.25)
             cuts = detect_scene_cuts(src)
             picked = select_smart_clips_local(energies, cuts, total_dur, ctype, plen, max_cnt, dynamic_only)
             for i, (st, en, ts) in enumerate(picked, 1):
                 cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i)))
-                jobs.append((st, en, ts, cap))
+                jobs.append((st, en, ts, cap, default_tags))
     else:
-        if clen in dur_map:
-            plen = dur_map[clen]
-            max_cnt = 999 if craw in ("all", "best hooks only") else max(1, min(30, int(re.sub(r"\D", "", craw) or "20")))
-            for i in range(max_cnt):
-                st = i * plen
-                if st >= total_dur - 2.0:
-                    break
-                en = min(total_dur, st + plen)
-                if (en - st) < 2.0 and i > 0:
-                    break
-                cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i + 1)))
-                jobs.append((st, en, None, cap))
-        else:
-            cnt = 20 if craw in ("all", "best hooks only") else max(1, min(30, int(re.sub(r"\D", "", craw) or "20")))
-            plen = total_dur / cnt
-            for i in range(cnt):
-                cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i + 1)))
-                jobs.append((i*plen, total_dur if i == cnt - 1 else (i + 1)*plen, None, cap))
+        plen = plen_opt or 45.0
+        max_cnt = 999 if craw in ("all", "best hooks only") else max(1, min(30, int(re.sub(r"\D", "", craw) or "20")))
+        for i in range(max_cnt):
+            st = i * plen
+            if st >= total_dur - 2.0:
+                break
+            en = min(total_dur, st + plen)
+            if (en - st) < 2.0 and i > 0:
+                break
+            cap = "__AUTO__" if auto_cap_mode else ("" if no_cap_mode else cap_def.replace("{part}", str(i + 1)))
+            jobs.append((st, en, None, cap, default_tags))
 
     tag = ctype if ctype in ("viral_hook", "teaser_hook", "comedy", "punchline", "serious") else "part"
     used_hooks = set()
-    for i, (st, en, ts, cap) in enumerate(jobs, 1):
+    for i, (st, en, ts, cap, hashtags) in enumerate(jobs, 1):
         if cap == "__AUTO__":
             ai_c = ai_caption_from_clip_audio(src, st, en, ctype, used_hooks) if has_audio else None
             if ai_c and ai_c not in used_hooks:
@@ -1030,7 +1286,7 @@ def main():
                 cap = fallback_caption(ctype, used_hooks, i)
         else:
             used_hooks.add(cap)
-        render_clip(src, vw, vh, has_audio, i, st, en, ts, cap, wm, hindi_mode, am, fz, tag)
+        render_clip(src, vw, vh, has_audio, i, st, en, ts, cap, hashtags, wm, hindi_mode, frame_style, upload_mode, upload_time_mode, tag)
 
 if __name__ == "__main__":
     main()
