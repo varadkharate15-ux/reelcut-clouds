@@ -8,6 +8,7 @@ if hasattr(sys.stdout, "reconfigure"):
 OUT_DIR = "exports"
 WORK_DIR = "ai_work"
 HISTORY_FILE = "posted_history.json"
+CUSTOM_BGM_FILES = ("bgm.mp3", "bgm.wav", "bgm.m4a", "music.mp3", "sound.mp3")
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(WORK_DIR, exist_ok=True)
 
@@ -233,12 +234,12 @@ Return ONLY valid JSON:
 
     raise RuntimeError("Gemini script generation failed on all models. Check GEMINI_API_KEY.")
 
-# ================= STEP 2: NEURAL HINDI VOICE + CINEMATIC SFX + DARK SYNTH SCORE =================
+# ================= STEP 2: WARM STORYTELLING VOICE + CUSTOM BGM.MP3 + EMOTIONAL SCORE =================
 
 def synth_voice_scene(text_hindi, voice_style, out_mp3):
     voice = "hi-IN-SwaraNeural" if "female" in voice_style else "hi-IN-MadhurNeural"
-    rate = "+10%"
-    pitch = "+0Hz" if "female" in voice_style else "-3Hz"
+    rate = "+4%" if "female" in voice_style else "+3%"
+    pitch = "+0Hz" if "female" in voice_style else "-4Hz"
     try:
         import edge_tts
         async def _run():
@@ -260,6 +261,12 @@ def read_pcm_mono(path, sr=44100):
         buf.frombytes(p.stdout[:len(p.stdout) - (len(p.stdout) % 2)])
     return buf
 
+def find_custom_bgm():
+    for fname in CUSTOM_BGM_FILES:
+        if os.path.isfile(fname) and os.path.getsize(fname) > 5000:
+            return fname
+    return None
+
 def build_cinematic_audio(scene_audios, impact_flags, out_wav):
     sr = 44100
     full_voice = array.array("h")
@@ -278,9 +285,9 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
         if len(trimmed) < sr // 2:
             trimmed = pcm
         peak = max((abs(x) for x in trimmed), default=1) or 1
-        gain = min(2.4, 24200.0 / peak)
+        gain = min(2.4, 24600.0 / peak)
         norm = array.array("h", [max(-30000, min(30000, int(x * gain))) for x in trimmed])
-        seg = norm + array.array("h", [0] * int(sr * 0.18))
+        seg = norm + array.array("h", [0] * int(sr * 0.22))
         dur = len(seg) / sr
         timings.append((cur_t, cur_t + dur, dur))
         full_voice.extend(seg)
@@ -302,14 +309,13 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
         rms = math.sqrt(sum(x * x for x in chunk) / max(1, len(chunk)))
         lip_env.append(min(1.0, max(0.0, (rms - 650.0) / 6800.0)))
 
-    # Synthesize SFX layer (Whoosh on scene cuts + Bass Drop BOOM on impact scenes!)
     sfx = array.array("f", [0.0] * total_s)
     rng = random.Random(42)
     for idx, (t0, _, _) in enumerate(timings):
         start_i = int(t0 * sr)
         if idx > 0:
-            w_len = int(0.32 * sr)
-            w_start = max(0, start_i - int(0.16 * sr))
+            w_len = int(0.28 * sr)
+            w_start = max(0, start_i - int(0.14 * sr))
             lp = 0.0
             for k in range(w_len):
                 pos = w_start + k
@@ -317,46 +323,75 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
                     break
                 u = k / w_len
                 env = math.sin(u * math.pi) ** 1.5
-                alpha = 0.04 + 0.28 * env
+                alpha = 0.04 + 0.24 * env
                 lp = lp + alpha * (rng.uniform(-1.0, 1.0) - lp)
-                sfx[pos] += lp * env * 4200.0
+                sfx[pos] += lp * env * 2800.0
         if idx == 0 or (idx < len(impact_flags) and impact_flags[idx]):
-            b_len = int(0.65 * sr)
+            b_len = int(0.55 * sr)
             phase = 0.0
             for k in range(b_len):
                 pos = start_i + k
                 if pos >= total_s:
                     break
                 u = k / b_len
-                freq = 105.0 * (0.34 ** u)
+                freq = 95.0 * (0.38 ** u)
                 phase += 2.0 * math.pi * freq / sr
-                env = math.exp(-4.5 * u) * min(1.0, k / 180.0)
-                sfx[pos] += math.sin(phase) * env * 6200.0
+                env = math.exp(-4.8 * u) * min(1.0, k / 180.0)
+                sfx[pos] += math.sin(phase) * env * 4200.0
 
-    # Dark cinematic minor chord pad (Am -> F -> Dm -> Em) + crisp heartbeat pulse
-    chords = [
-        (110.00, 130.81, 164.81),
-        (87.31, 130.81, 174.61),
-        (73.42, 110.00, 146.83),
-        (82.41, 123.47, 164.81),
-    ]
+    custom_bgm_path = find_custom_bgm()
+    bgm_pcm = None
+    if custom_bgm_path:
+        raw_bgm = read_pcm_mono(custom_bgm_path, sr=sr)
+        if len(raw_bgm) > sr:
+            b_peak = max((abs(x) for x in raw_bgm), default=1) or 1
+            b_norm = 20000.0 / b_peak
+            bgm_pcm = array.array("h", [max(-30000, min(30000, int(x * b_norm))) for x in raw_bgm])
+            log(f"  -> CUSTOM BGM LOADED: '{custom_bgm_path}' ({len(raw_bgm)/sr:.1f}s) with smooth voice auto-ducking!")
+
     out_pcm = array.array("h", [0] * total_s)
     two_pi = 2.0 * math.pi
-    for i in range(total_s):
-        t = i / sr
-        c_idx = int(t / 4.0) % len(chords)
-        f1, f2, f3 = chords[c_idx]
-        swell = 0.62 + 0.38 * math.sin(two_pi * 0.25 * t)
-        beat = max(0.0, math.sin(two_pi * 1.15 * t)) ** 10
-        tick = max(0.0, math.sin(two_pi * 2.30 * t)) ** 24
-        pad = (
-            math.sin(two_pi * f1 * t) * 1050.0
-            + math.sin(two_pi * f2 * t) * 620.0
-            + math.sin(two_pi * f3 * t) * 440.0
-        ) * swell
-        perc = math.sin(two_pi * 52.0 * t) * 1250.0 * beat + math.sin(two_pi * 1600.0 * t) * 260.0 * tick
-        v = full_voice[i] + pad + perc + sfx[i]
-        out_pcm[i] = 32000 if v > 32000 else (-32000 if v < -32000 else int(v))
+
+    if bgm_pcm is not None:
+        blen = len(bgm_pcm)
+        fade_out_s = int(1.8 * sr)
+        for i in range(total_s):
+            fi = min(n_frames - 1, int(i / spf))
+            duck = 0.28 - 0.12 * lip_env[fi]
+            if i > total_s - fade_out_s:
+                duck *= max(0.0, (total_s - i) / fade_out_s)
+            v = full_voice[i] + bgm_pcm[i % blen] * duck + sfx[i]
+            out_pcm[i] = 32000 if v > 32000 else (-32000 if v < -32000 else int(v))
+    else:
+        log("  -> Using built-in Emotional Storytelling Piano/Guitar BGM (upload 'bgm.mp3' in repo to use any custom music!).")
+        prog = [
+            (220.00, 261.63, 329.63, 440.00),
+            (174.61, 220.00, 261.63, 349.23),
+            (130.81, 196.00, 261.63, 329.63),
+            (196.00, 246.94, 293.66, 392.00),
+        ]
+        note_dur = 0.50
+        fade_out_s = int(1.6 * sr)
+        for i in range(total_s):
+            t = i / sr
+            fi = min(n_frames - 1, int(i / spf))
+            c_idx = int(t / 4.0) % len(prog)
+            chord = prog[c_idx]
+            n_idx = int(t / note_dur) % 4
+            nt = t % note_dur
+            n_freq = chord[n_idx]
+            pluck_env = math.exp(-5.2 * nt) * min(1.0, nt / 0.012)
+            pluck = (math.sin(two_pi * n_freq * t) * 0.72 + math.sin(two_pi * n_freq * 2.0 * t) * 0.28) * pluck_env * 2300.0
+            pad = (
+                math.sin(two_pi * (chord[0] * 0.5) * t) * 1150.0
+                + math.sin(two_pi * chord[1] * t) * 520.0
+                + math.sin(two_pi * chord[2] * t) * 420.0
+            ) * (0.65 + 0.35 * math.sin(two_pi * 0.25 * t))
+            duck = 1.0 - 0.32 * lip_env[fi]
+            if i > total_s - fade_out_s:
+                duck *= max(0.0, (total_s - i) / fade_out_s)
+            v = full_voice[i] + (pluck + pad) * duck + sfx[i]
+            out_pcm[i] = 32000 if v > 32000 else (-32000 if v < -32000 else int(v))
 
     with wave.open(out_wav, "wb") as wf:
         wf.setnchannels(1)
@@ -924,7 +959,6 @@ def render_scene_frame(bg_img, scene_type, local_t, scene_dur, mouth_open, globa
     comp = Image.alpha_composite(bg_img, glow_hi)
     comp = Image.alpha_composite(comp, fg)
 
-    # Impact flash & subtle micro-shake on first 0.22s of dramatic scenes!
     if impact and local_t < 0.22:
         k = 1.0 - (local_t / 0.22)
         flash = Image.new("RGBA", (W, H), (255, 235, 170, int(k * 75)))
@@ -1010,7 +1044,7 @@ def draw_progress_bar(img, progress):
 def render_animated_short(script_obj, visual_style, voice_style, watermark):
     scenes = script_obj["scenes"][:7]
     scene_auds, impact_flags = [], []
-    log(f"=== STEP 2: SYNTHESIZING NEURAL HINDI VOICE + CINEMATIC SFX ({len(scenes)} scenes) ===")
+    log(f"=== STEP 2: SYNTHESIZING WARM HINDI STORYTELLER VOICE + BGM ({len(scenes)} scenes) ===")
     for i, sc in enumerate(scenes, 1):
         aud_p = os.path.join(WORK_DIR, f"voice_{i}.mp3")
         synth_voice_scene(sc.get("narration_hindi", ""), voice_style, aud_p)
@@ -1020,7 +1054,7 @@ def render_animated_short(script_obj, visual_style, voice_style, watermark):
     mix_wav = os.path.join(WORK_DIR, "master_audio.wav")
     timings, total_dur, lip_env = build_cinematic_audio(scene_auds, impact_flags, mix_wav)
     subs = build_karaoke_subtitles(scenes, timings)
-    log(f"Master Voice + Minor Synth Score + Whoosh/Boom SFX ready: {total_dur:.1f}s ({len(lip_env)} frames)")
+    log(f"Master Audio + BGM ready: {total_dur:.1f}s ({len(lip_env)} frames)")
 
     tbt_mode = (visual_style == "stickman_tbt_cinema")
     title_layer = make_glow_title_layer(script_obj.get("top_title", ""), tbt_mode=tbt_mode)
