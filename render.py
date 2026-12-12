@@ -84,31 +84,52 @@ def discover_gemini_models(api_key):
     global _CACHED_TEXT_MODELS, _CACHED_IMG_MODELS
     if _CACHED_TEXT_MODELS is not None:
         return _CACHED_TEXT_MODELS, _CACHED_IMG_MODELS
-    text_m = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
-    img_m = []
+
+    preferred = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.8-flash",
+        "gemini-3.0-flash-lite",
+        "gemini-3.0-flash",
+    ]
+    normal_found, lite_found, other_found, img_found = [], [], [], []
     try:
         req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}")
         with urllib.request.urlopen(req, timeout=20) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        t_found, i_found = [], []
         for m in data.get("models", []):
             name = m.get("name", "").replace("models/", "")
             methods = m.get("supportedGenerationMethods", [])
             if "generateContent" not in methods:
                 continue
             nl = name.lower()
-            if "image" in nl and "flash" in nl:
-                i_found.append(name)
-            elif "flash" in nl and "tts" not in nl and "image" not in nl and "audio" not in nl:
-                t_found.append(name)
-        t_found.sort(reverse=True)
-        i_found.sort(reverse=True)
-        text_m = t_found[:3] + [x for x in text_m if x not in t_found[:3]]
-        img_m = i_found[:2]
+            if any(bad in nl for bad in ("tts", "audio", "embedding", "live", "2.5", "2.0", "1.5", "1.0")):
+                continue
+            if "image" in nl:
+                if "omni" not in nl:
+                    img_found.append(name)
+            elif "flash" in nl:
+                if "omni" in nl:
+                    other_found.append(name)
+                elif "lite" in nl:
+                    lite_found.append(name)
+                else:
+                    normal_found.append(name)
+        lite_found.sort(reverse=True)
+        normal_found.sort(reverse=True)
+        img_found.sort(reverse=True)
     except Exception as e:
         log(f"Model discovery note: {e}")
-    _CACHED_TEXT_MODELS, _CACHED_IMG_MODELS = text_m, img_m
-    return text_m, img_m
+
+    ordered = []
+    for m in preferred + lite_found + normal_found + other_found[:1]:
+        if m not in ordered:
+            ordered.append(m)
+
+    _CACHED_TEXT_MODELS = ordered[:10]
+    _CACHED_IMG_MODELS = img_found[:2]
+    log(f"Gemini Text Models Queue: {_CACHED_TEXT_MODELS}")
+    return _CACHED_TEXT_MODELS, _CACHED_IMG_MODELS
 
 def generate_viral_script(niche_key, custom_topic, past_topics):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -178,10 +199,12 @@ Return ONLY valid JSON:
                         return obj
         except urllib.error.HTTPError as e:
             log(f"Gemini script ({model_name}) HTTP {e.code}: {e.read().decode('utf-8', errors='ignore')[:200]}")
+            if e.code == 429:
+                time.sleep(2)
         except Exception as e:
             log(f"Gemini script ({model_name}) error: {e}")
 
-    raise RuntimeError("Gemini script generation failed on all models. Check GEMINI_API_KEY quota.")
+    raise RuntimeError("Gemini script generation failed on all models. Check GEMINI_API_KEY quota in AI Studio.")
 
 def make_procedural_cinematic_bg(out_path, scene_idx, niche_key):
     W, H = 720, 1280
