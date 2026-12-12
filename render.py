@@ -1,4 +1,4 @@
-import os, sys, re, json, math, time, random, datetime, wave, array, asyncio, subprocess, urllib.request, urllib.error
+import os, sys, re, json, math, time, random, datetime, wave, array, base64, asyncio, subprocess, urllib.request, urllib.error
 import requests
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -66,6 +66,8 @@ NICHE_PROFILES = {
 }
 
 _CACHED_TEXT_MODELS = None
+_CACHED_TTS_MODELS = None
+_GEMINI_TTS_DEAD = False
 _YT_ACCESS_TOKEN = None
 _FONT_CACHE = {}
 
@@ -108,7 +110,7 @@ def get_font(size, serif=False):
 # ================= STEP 1: GEMINI VIRAL DIRECTOR & SCRIPTWRITER =================
 
 def discover_gemini_models(api_key):
-    global _CACHED_TEXT_MODELS
+    global _CACHED_TEXT_MODELS, _CACHED_TTS_MODELS
     if _CACHED_TEXT_MODELS is not None:
         return _CACHED_TEXT_MODELS
 
@@ -119,7 +121,7 @@ def discover_gemini_models(api_key):
         "gemini-3.0-flash-lite",
         "gemini-3.0-flash",
     ]
-    lite_found, normal_found = [], []
+    lite_found, normal_found, tts_found = [], [], []
     try:
         req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}")
         with urllib.request.urlopen(req, timeout=20) as resp:
@@ -128,13 +130,19 @@ def discover_gemini_models(api_key):
             name = m.get("name", "").replace("models/", "")
             methods = m.get("supportedGenerationMethods", [])
             nl = name.lower()
-            if "generateContent" not in methods or "flash" not in nl:
+            if "generateContent" not in methods:
+                continue
+            if "tts" in nl and "pro" not in nl:
+                tts_found.append(name)
+                continue
+            if "flash" not in nl:
                 continue
             if any(bad in nl for bad in ("tts", "audio", "embedding", "live", "image", "omni", "2.5", "2.0", "1.5", "1.0")):
                 continue
             (lite_found if "lite" in nl else normal_found).append(name)
         lite_found.sort(reverse=True)
         normal_found.sort(reverse=True)
+        tts_found.sort(reverse=True)
     except Exception as e:
         log(f"Model discovery note: {e}")
 
@@ -143,7 +151,10 @@ def discover_gemini_models(api_key):
         if m not in ordered:
             ordered.append(m)
     _CACHED_TEXT_MODELS = ordered[:8]
+    _CACHED_TTS_MODELS = tts_found[:3]
     log(f"Gemini Script Models Queue: {_CACHED_TEXT_MODELS}")
+    if _CACHED_TTS_MODELS:
+        log(f"Gemini Native TTS Models Found: {_CACHED_TTS_MODELS}")
     return _CACHED_TEXT_MODELS
 
 def generate_viral_script(niche_key, custom_topic, past_topics):
@@ -234,25 +245,158 @@ Return ONLY valid JSON:
 
     raise RuntimeError("Gemini script generation failed on all models. Check GEMINI_API_KEY.")
 
-# ================= STEP 2: WARM STORYTELLING VOICE + CUSTOM BGM.MP3 + EMOTIONAL SCORE =================
+# ================= STEP 2: DEEP CINEMATIC HINDI STORYTELLER VOICE + STUDIO MASTERING =================
 
-def synth_voice_scene(text_hindi, voice_style, out_mp3):
-    voice = "hi-IN-SwaraNeural" if "female" in voice_style else "hi-IN-MadhurNeural"
-    rate = "+4%" if "female" in voice_style else "+3%"
-    pitch = "+0Hz" if "female" in voice_style else "-4Hz"
+def try_elevenlabs_tts(text_hindi, voice_style, out_path):
+    el_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    if not el_key:
+        return False
+    vid = os.environ.get("ELEVENLABS_VOICE_ID", "").strip() or (
+        "21m00Tcm4TlvDq8ikWAM" if "female" in voice_style else "pNInz6obpgDQGcFmaJgB"
+    )
     try:
-        import edge_tts
-        async def _run():
-            comm = edge_tts.Communicate(text_hindi, voice, rate=rate, pitch=pitch)
-            await comm.save(out_mp3)
-        asyncio.run(_run())
-        if os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 500:
+        r = requests.post(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{vid}",
+            headers={"xi-api-key": el_key, "Content-Type": "application/json", "Accept": "audio/mpeg"},
+            json={
+                "text": text_hindi,
+                "model_id": "eleven_multilingual_v2",
+                "voice_settings": {"stability": 0.42, "similarity_boost": 0.78, "style": 0.45, "use_speaker_boost": True},
+            },
+            timeout=45,
+        )
+        if r.status_code == 200 and len(r.content) > 1500:
+            open(out_path, "wb").write(r.content)
             return True
+        log(f"  -> ElevenLabs note ({r.status_code}): {r.text[:120]}")
     except Exception as e:
-        log(f"  -> edge-tts fallback note: {e}")
-    from gtts import gTTS
-    gTTS(text=text_hindi, lang="hi", slow=False).save(out_mp3)
-    return os.path.isfile(out_mp3) and os.path.getsize(out_mp3) > 500
+        log(f"  -> ElevenLabs note: {e}")
+    return False
+
+def try_gemini_native_tts(text_hindi, voice_style, out_wav):
+    global _GEMINI_TTS_DEAD
+    if _GEMINI_TTS_DEAD or not _CACHED_TTS_MODELS:
+        return False
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return False
+
+    vname = "Aoede" if "female" in voice_style else "Charon"
+    style_dir = (
+        "Read the following Hindi line in a calm, captivating, emotional female storytelling voice with natural dramatic pauses"
+        if "female" in voice_style else
+        "Read the following Hindi line in a deep, resonant, dramatic Indian male podcast storyteller voice with warm bass and subtle suspense"
+    )
+    payload = json.dumps({
+        "contents": [{"parts": [{"text": f"{style_dir}: {text_hindi}"}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vname}}},
+        },
+    }).encode("utf-8")
+
+    hit_fail = 0
+    for m in _CACHED_TTS_MODELS:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
+            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            for part in data.get("candidates", [{}])[0].get("content", {}).get("parts", []):
+                idata = part.get("inlineData") or part.get("inline_data")
+                if idata and idata.get("data"):
+                    raw = base64.b64decode(idata["data"])
+                    mime = str(idata.get("mimeType") or idata.get("mime_type") or "").lower()
+                    if raw[:4] == b"RIFF" or "wav" in mime or "mpeg" in mime or "mp3" in mime:
+                        open(out_wav, "wb").write(raw)
+                    else:
+                        sr_m = re.search(r"rate=(\d+)", mime)
+                        pcm_sr = int(sr_m.group(1)) if sr_m else 24000
+                        with wave.open(out_wav, "wb") as wf:
+                            wf.setnchannels(1)
+                            wf.setsampwidth(2)
+                            wf.setframerate(pcm_sr)
+                            wf.writeframes(raw[:len(raw) - (len(raw) % 2)])
+                    if os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1500:
+                        return True
+        except urllib.error.HTTPError as e:
+            hit_fail += 1
+            log(f"  -> Gemini TTS ({m}) HTTP {e.code}")
+        except Exception as e:
+            hit_fail += 1
+            log(f"  -> Gemini TTS ({m}) note: {str(e)[:90]}")
+    if hit_fail >= len(_CACHED_TTS_MODELS):
+        _GEMINI_TTS_DEAD = True
+    return False
+
+def apply_studio_voice_fx(in_path, out_wav, voice_style, engine_used):
+    is_female = ("female" in voice_style)
+    if engine_used == "elevenlabs":
+        af = "aresample=44100,highpass=f=75,acompressor=threshold=-16dB:ratio=2.5:attack=10:release=110"
+    elif engine_used == "gemini_tts":
+        af = (
+            "aresample=44100,highpass=f=85,treble=g=2:f=4000,acompressor=threshold=-16dB:ratio=2.8:attack=10:release=110"
+            if is_female else
+            "aresample=44100,highpass=f=65,bass=g=4:f=115,equalizer=f=420:t=q:w=1.4:g=-2,treble=g=2.5:f=3800,acompressor=threshold=-16dB:ratio=3:attack=8:release=100"
+        )
+    elif engine_used == "edge_tts":
+        if is_female:
+            af = "aresample=44100,asetrate=44100*0.97,aresample=44100,atempo=1.03,highpass=f=85,treble=g=2.5:f=4000,acompressor=threshold=-16dB:ratio=3:attack=8:release=110"
+        else:
+            af = "aresample=44100,asetrate=44100*0.86,aresample=44100,atempo=1.16,highpass=f=60,bass=g=6.5:f=115,equalizer=f=450:t=q:w=1.5:g=-3.5,treble=g=3.5:f=3800,acompressor=threshold=-16dB:ratio=3.5:attack=8:release=100"
+    else:
+        if is_female:
+            af = "aresample=44100,asetrate=44100*0.96,aresample=44100,atempo=1.05,highpass=f=85,treble=g=2:f=4000,acompressor=threshold=-16dB:ratio=3:attack=8:release=100"
+        else:
+            af = "aresample=44100,asetrate=44100*0.77,aresample=44100,atempo=1.30,highpass=f=60,bass=g=7:f=110,equalizer=f=480:t=q:w=1.5:g=-4,treble=g=3.5:f=3600,acompressor=threshold=-16dB:ratio=3.5:attack=8:release=100"
+
+    p = subprocess.run([
+        "ffmpeg", "-y", "-v", "error", "-i", in_path,
+        "-vn", "-ac", "1", "-ar", "44100", "-af", af, out_wav
+    ], capture_output=True)
+    if p.returncode == 0 and os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1000:
+        return out_wav
+    return in_path
+
+def synth_voice_scene(text_hindi, voice_style, out_wav, scene_idx=1):
+    raw_tmp = out_wav + ".raw.audio"
+    engine_used = None
+
+    if try_elevenlabs_tts(text_hindi, voice_style, raw_tmp):
+        engine_used = "elevenlabs"
+
+    if not engine_used and try_gemini_native_tts(text_hindi, voice_style, raw_tmp):
+        engine_used = "gemini_tts"
+
+    if not engine_used:
+        candidates = (
+            [("hi-IN-SwaraNeural", "+4%", "-2Hz")]
+            if "female" in voice_style else
+            [("hi-IN-ArjunNeural", "+2%", "-8Hz"), ("hi-IN-MadhurNeural", "+2%", "-10Hz")]
+        )
+        try:
+            import edge_tts
+            for v_id, v_rate, v_pitch in candidates:
+                try:
+                    async def _run():
+                        comm = edge_tts.Communicate(text_hindi, v_id, rate=v_rate, pitch=v_pitch)
+                        await comm.save(raw_tmp)
+                    asyncio.run(_run())
+                    if os.path.isfile(raw_tmp) and os.path.getsize(raw_tmp) > 800:
+                        engine_used = "edge_tts"
+                        break
+                except Exception:
+                    continue
+        except Exception as e:
+            log(f"  -> edge-tts note: {str(e)[:100]}")
+
+    if not engine_used:
+        from gtts import gTTS
+        gTTS(text=text_hindi, lang="hi", slow=False).save(raw_tmp)
+        engine_used = "gtts"
+
+    log(f"  -> Scene {scene_idx} Voice OK [Engine: {engine_used} + Studio Deep Baritone FX]")
+    return apply_studio_voice_fx(raw_tmp, out_wav, voice_style, engine_used)
 
 def read_pcm_mono(path, sr=44100):
     p = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True)
@@ -273,8 +417,8 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
     timings = []
     cur_t = 0.0
 
-    for mp3 in scene_audios:
-        pcm = read_pcm_mono(mp3, sr=sr)
+    for wav_p in scene_audios:
+        pcm = read_pcm_mono(wav_p, sr=sr)
         s0 = 0
         while s0 < len(pcm) and abs(pcm[s0]) < 240:
             s0 += 1
@@ -285,7 +429,7 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
         if len(trimmed) < sr // 2:
             trimmed = pcm
         peak = max((abs(x) for x in trimmed), default=1) or 1
-        gain = min(2.4, 24600.0 / peak)
+        gain = min(2.4, 24800.0 / peak)
         norm = array.array("h", [max(-30000, min(30000, int(x * gain))) for x in trimmed])
         seg = norm + array.array("h", [0] * int(sr * 0.22))
         dur = len(seg) / sr
@@ -363,7 +507,7 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
             v = full_voice[i] + bgm_pcm[i % blen] * duck + sfx[i]
             out_pcm[i] = 32000 if v > 32000 else (-32000 if v < -32000 else int(v))
     else:
-        log("  -> Using built-in Emotional Storytelling Piano/Guitar BGM (upload 'bgm.mp3' in repo to use any custom music!).")
+        log("  -> Using built-in Emotional Storytelling Piano/Guitar BGM (upload 'bgm.mp3' in repo for custom music!).")
         prog = [
             (220.00, 261.63, 329.63, 440.00),
             (174.61, 220.00, 261.63, 349.23),
@@ -1044,11 +1188,11 @@ def draw_progress_bar(img, progress):
 def render_animated_short(script_obj, visual_style, voice_style, watermark):
     scenes = script_obj["scenes"][:7]
     scene_auds, impact_flags = [], []
-    log(f"=== STEP 2: SYNTHESIZING WARM HINDI STORYTELLER VOICE + BGM ({len(scenes)} scenes) ===")
+    log(f"=== STEP 2: SYNTHESIZING DEEP STUDIO HINDI VOICE + BGM ({len(scenes)} scenes) ===")
     for i, sc in enumerate(scenes, 1):
-        aud_p = os.path.join(WORK_DIR, f"voice_{i}.mp3")
-        synth_voice_scene(sc.get("narration_hindi", ""), voice_style, aud_p)
-        scene_auds.append(aud_p)
+        aud_p = os.path.join(WORK_DIR, f"voice_{i}.wav")
+        final_aud = synth_voice_scene(sc.get("narration_hindi", ""), voice_style, aud_p, scene_idx=i)
+        scene_auds.append(final_aud)
         impact_flags.append(bool(sc.get("impact_sfx", i in (1, 4, len(scenes)))))
 
     mix_wav = os.path.join(WORK_DIR, "master_audio.wav")
