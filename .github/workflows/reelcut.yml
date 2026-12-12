@@ -1,150 +1,93 @@
-name: ReelCut Cloud Batch Renderer
+name: AI Viral Shorts Auto-Pilot
 
 on:
+  schedule:
+    # Roj 7:48 PM IST (14:18 UTC) la auto-run hoil -> 8:02 PM IST Prime Viral Peak la upload!
+    - cron: '18 14 * * *'
   workflow_dispatch:
     inputs:
-      video_url:
-        description: 'YouTube / Google Drive / Telegram (t.me/...) / Direct MP4 Link'
+      niche:
+        description: 'Viral Niche (1 Channel sathi 1 ch niche fixed theva)'
         required: true
-        type: string
-      clip_type:
-        description: 'Clip Style & Length (Auto 35-55s = Best Viral Retention)'
-        required: true
-        default: 'viral_hook (Auto 35-55s)'
+        default: 'dark_psychology_hindi'
         type: choice
         options:
-          - 'viral_hook (Auto 35-55s)'
-          - 'teaser_hook (Auto 35-55s)'
-          - 'comedy (Auto 35-55s)'
-          - 'punchline (Auto 35-55s)'
-          - 'serious (Auto 35-55s)'
-          - 'viral_hook (1 min)'
-          - 'sequential (45 sec)'
-          - 'sequential (1 min)'
-          - 'manual'
-      clip_count:
-        description: 'Number of Clips (Auto-Upload sathi 1-3 best)'
-        required: true
-        default: 'best hooks only'
-        type: choice
-        options:
-          - 'best hooks only'
-          - 'all'
-          - '1'
-          - '2'
-          - '3'
-          - '4'
-          - '5'
-          - '6'
-          - '7'
-          - '8'
-          - '9'
-          - '10'
-          - '15'
-          - '20'
-          - '30'
-      clips:
-        description: 'For manual type only (e.g. 00:05:10-00:05:55 | Caption 😂)'
+          - 'dark_psychology_hindi'
+          - 'scary_mysteries_hindi'
+          - 'mindblowing_facts_hindi'
+          - 'mythology_secrets_hindi'
+          - 'desi_motivation_hindi'
+      custom_topic:
+        description: 'Optional Topic (Rikama thevla tar Gemini roj navin viral topic auto-pick karel)'
         required: false
         default: ''
         type: string
-      caption:
-        description: 'Top Hook Caption (auto = Gemini AI Hook per Reel, off = None, or Custom Text)'
-        required: false
-        default: 'auto'
-        type: string
+      voice_style:
+        description: 'AI Hindi Voiceover Style'
+        required: true
+        default: 'male_deep_viral'
+        type: choice
+        options:
+          - 'male_deep_viral'
+          - 'female_crisp_viral'
       watermark:
-        description: 'Watermark Text + Emoji (optional, e.g. @tmkocedits.in0 😂)'
+        description: 'Optional Handle Watermark (e.g. @MindHackHindi)'
         required: false
         default: ''
         type: string
-      hindi_translate:
-        description: 'Auto-Detect Language & Translate to Hindi (AI Dubbing / Subtitles)'
-        required: true
-        default: 'off'
-        type: choice
-        options:
-          - 'off'
-          - 'dub_hindi_auto'
-          - 'dub_and_sub_hindi'
-          - 'dub_and_sub_hinglish'
-          - 'sub_hindi_only'
-          - 'sub_hinglish_only'
-      frame_style:
-        description: 'Framing, Quality & Face Fix'
-        required: true
-        default: '1:1 (Face Fix 0.84)'
-        type: choice
-        options:
-          - '1:1 (Face Fix 0.84)'
-          - '1:1 (1080p HD + Face Fix)'
-          - '1:1 (540p Low MB)'
-          - '1:1 + 1.25x Zoom'
-          - '1:1 + 1.4x Zoom'
-          - '4:3 (Face Fix 0.84)'
-          - '9:16 (Full Screen)'
-          - 'original (Off)'
       auto_upload:
-        description: 'Auto Upload Platform (YouTube Shorts / Instagram Reels)'
+        description: 'Auto Upload Platform (Instagram Reels + YouTube Shorts)'
         required: true
-        default: 'off'
+        default: 'both_public'
         type: choice
         options:
-          - 'off'
+          - 'both_public'
           - 'instagram'
+          - 'both_yt_unlisted'
           - 'youtube_public'
           - 'youtube_unlisted'
-          - 'both_public'
-          - 'both_yt_unlisted'
+          - 'off'
       upload_time:
-        description: 'Best Viral Upload Time (IST — Smart Peak Slot or Immediate)'
+        description: 'Upload Timing (immediate = Test Now | auto_viral_ist = Best IST Peak)'
         required: true
-        default: 'auto_viral_ist'
+        default: 'immediate'
         type: choice
         options:
-          - 'auto_viral_ist'
           - 'immediate'
+          - 'auto_viral_ist'
           - 'morning_9am_ist'
           - 'afternoon_1pm_ist'
           - 'evening_6pm_ist'
           - 'prime_8pm_ist'
           - 'night_9_30pm_ist'
 
+permissions:
+  contents: write
+
 jobs:
-  render:
+  generate_and_upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 180
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg & Tools
+      - name: Install FFmpeg, Fonts & AI Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji fonts-dejavu-core fonts-lohit-deva
-          sudo apt-get install -y -qq fonts-noto-core || true
-          pip install -q -U pillow gdown telethon requests edge-tts gTTS "yt-dlp[default]"
-          pip install -q cryptg || true
-          mkdir -p ~/.config/yt-dlp
-          printf -- "--js-runtimes node\n--remote-components ejs:github\n" > ~/.config/yt-dlp/config
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-color-emoji fonts-lohit-deva
+          pip install -q -U pillow requests edge-tts gTTS
 
-      - name: Render & Auto Upload at Best Viral Time
+      - name: Generate 100% Original AI Viral Short & Upload
         env:
-          VIDEO_URL: ${{ inputs.video_url }}
-          CLIP_TYPE: ${{ inputs.clip_type }}
-          CLIP_COUNT: ${{ inputs.clip_count }}
-          CLIPS: ${{ inputs.clips }}
-          CAPTION: ${{ inputs.caption }}
+          PYTHONUNBUFFERED: "1"
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          NICHE: ${{ inputs.niche }}
+          CUSTOM_TOPIC: ${{ inputs.custom_topic }}
+          VOICE_STYLE: ${{ inputs.voice_style }}
           WATERMARK: ${{ inputs.watermark }}
-          HINDI_TRANSLATE: ${{ inputs.hindi_translate }}
-          FRAME_STYLE: ${{ inputs.frame_style }}
           AUTO_UPLOAD: ${{ inputs.auto_upload }}
           UPLOAD_TIME: ${{ inputs.upload_time }}
-          YT_COOKIES: ${{ secrets.YT_COOKIES }}
-          TG_API_ID: ${{ secrets.TG_API_ID }}
-          TG_API_HASH: ${{ secrets.TG_API_HASH }}
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_SESSION: ${{ secrets.TG_SESSION }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -153,10 +96,21 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: python3 -u render.py
 
+      - name: Save Topic History (Zero Repeat Topics)
+        if: always()
+        run: |
+          if [ -f posted_history.json ]; then
+            git config user.name "AI Viral Auto-Pilot"
+            git config user.email "autopilot@users.noreply.github.com"
+            git add posted_history.json
+            git diff --staged --quiet || (git commit -m "Auto-Pilot: saved AI topic history" && git push)
+          fi
 
-      - name: Upload Finished Clips ZIP
+      - name: Upload Finished AI Reel ZIP
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rendered-clips
+          name: ai-viral-reel
           path: exports/*.mp4
-          retention-days: 3
+          retention-days: 5
+          if-no-files-found: warn
