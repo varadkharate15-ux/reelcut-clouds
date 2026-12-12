@@ -282,13 +282,12 @@ def try_gemini_native_tts(text_hindi, voice_style, out_wav):
         return False
 
     vname = "Aoede" if "female" in voice_style else "Charon"
-    style_dir = (
-        "Read the following Hindi line in a calm, captivating, emotional female storytelling voice with natural dramatic pauses"
-        if "female" in voice_style else
-        "Read the following Hindi line in a deep, resonant, dramatic Indian male podcast storyteller voice with warm bass and subtle suspense"
-    )
+    clean_text = str(text_hindi or "").strip()
+    if not clean_text:
+        return False
+
     payload = json.dumps({
-        "contents": [{"parts": [{"text": f"{style_dir}: {text_hindi}"}]}],
+        "contents": [{"parts": [{"text": clean_text}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vname}}},
