@@ -23,7 +23,18 @@ VIRAL_SLOTS_IST = [
     (21, 32, "Dinner & Night Binge Peak (9:32 PM IST)"),
 ]
 
-SCENE_TYPES = [
+ENG_SCENE_TYPES = [
+    "bullet_train_track",
+    "jet_engine_turbine",
+    "submarine_deep_sea",
+    "high_voltage_grid",
+    "mega_dam_hydro",
+    "airplane_wing_sky",
+    "blueprint_cutaway",
+    "clock_tension",
+]
+
+PSYCH_SCENE_TYPES = [
     "hook_spotlight",
     "street_rain_talk",
     "eye_contact_lock",
@@ -38,7 +49,15 @@ SCENE_TYPES = [
     "brain_storm_finale",
 ]
 
+ALL_SCENE_TYPES = list(dict.fromkeys(ENG_SCENE_TYPES + PSYCH_SCENE_TYPES))
+
 NICHE_PROFILES = {
+    "viral_engineering_hindi": {
+        "label": "Mega-Engineering & Impossible Machine Mysteries (Hindi)",
+        "prompt_focus": "Mind-blowing real-world mega-engineering paradoxes in Trains & Indian Railways (25,000V OHE, wheels, couplings, brakes, tunnels), Airplanes & Helicopters (jet engines at 2,000°C, cabin pressure, wings, landing gear), Giant Ships & Submarines (deep-sea pressure, propellers, ballast), High-Voltage Transformers & Power Grids (4,00,000V live lines, substations), and Mega Dams.",
+        "tags": "#shorts #engineering #science #hindifacts #technology #reels",
+        "tone": "enthusiastic, curious friend revealing mind-blowing real engineering secrets in crisp conversational Hindi",
+    },
     "dark_psychology_hindi": {
         "label": "Dark Psychology & Mind Tricks (Hindi)",
         "prompt_focus": "Jaw-dropping Hindi dark psychology tricks: spotting fake friends, reading body language, triangle gaze, silent dominance, manipulation defense, or making someone miss you.",
@@ -52,16 +71,10 @@ NICHE_PROFILES = {
         "tone": "curious, relatable, crystal-clear conversational Hindi",
     },
     "scary_mysteries_hindi": {
-        "label": "Creepy Human Psychology & Unsolved Mysteries (Hindi)",
-        "prompt_focus": "Chilling real psychological experiments, eerie brain glitches, sleep paralysis secrets, or dark true mysteries.",
-        "tags": "#shorts #mystery #psychology #hindifacts #viral",
+        "label": "Creepy Science & Unsolved Mysteries (Hindi)",
+        "prompt_focus": "Chilling real scientific experiments, eerie engineering glitches, deep-sea mysteries, or dark true mysteries.",
+        "tags": "#shorts #mystery #science #hindifacts #viral",
         "tone": "goosebumps-inducing, intense thriller storytelling",
-    },
-    "desi_motivation_hindi": {
-        "label": "Silent Mindset & Harsh Life Truths (Hindi)",
-        "prompt_focus": "Brutally honest silent-hustle truths, emotional control rules, stoic mindset, and instant respect-earning habits.",
-        "tags": "#shorts #motivation #mindset #hindimotivation #reels",
-        "tone": "bold, calm, hard-hitting alpha storytelling",
     },
 }
 
@@ -107,7 +120,7 @@ def get_font(size, serif=False):
     _FONT_CACHE[key] = f
     return f
 
-# ================= STEP 1: GEMINI VIRAL DIRECTOR & SCRIPTWRITER =================
+# ================= STEP 1: GEMINI VIRAL DIRECTOR & 8-BEAT SCRIPTWRITER =================
 
 def discover_gemini_models(api_key):
     global _CACHED_TEXT_MODELS, _CACHED_TTS_MODELS
@@ -162,61 +175,99 @@ def generate_viral_script(niche_key, custom_topic, past_topics):
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY missing! GitHub Secrets madhe GEMINI_API_KEY add kara.")
 
-    prof = NICHE_PROFILES.get(niche_key, NICHE_PROFILES["dark_psychology_hindi"])
+    prof = NICHE_PROFILES.get(niche_key, NICHE_PROFILES["viral_engineering_hindi"])
     avoid_list = ", ".join(past_topics[-25:]) if past_topics else "None"
-    topic_rule = f'Use this exact topic: "{custom_topic}"' if custom_topic else f"Invent 1 FRESH, ultra-viral, curiosity-packed topic in this niche: {prof['prompt_focus']}"
+    is_eng = (niche_key == "viral_engineering_hindi")
 
-    prompt = f"""You are India's #1 faceless animated psychology Shorts & Reels director (2M+ views per reel, 98% retention).
-Niche: {prof['label']}
-Tone: {prof['tone']}
-{topic_rule}
-NEVER repeat these past topics: [{avoid_list}].
-
-STRICT VIRAL STORYBOARD RULES:
+    if is_eng:
+        topic_rule = f'Use this exact engineering topic: "{custom_topic}"' if custom_topic else (
+            f"Invent 1 FRESH, real-world 'Kya Sach Mein?!' mega-engineering paradox in: {prof['prompt_focus']}. "
+            "Focus on an extreme real condition (e.g., 25,000V wire, 2,000°C jet turbine, 500-ton airplane landing, "
+            "deep-sea submarine pressure, 5,000-ton freight train coupling, or mega dam gates) where common sense says "
+            "it should melt, explode, sink, or snap—yet real engineering saves it!"
+        )
+        scene_guide = """Choose a DIFFERENT cinematic "scene_type" for EVERY scene (never repeat!) strictly from:
+   - "bullet_train_track": High-speed aerodynamic train racing on glowing steel tracks with 25,000V overhead wire sparks.
+   - "jet_engine_turbine": Glowing 2,000°C jet engine turbine fan blades spinning with high-pressure airflow streams.
+   - "submarine_deep_sea": Deep-sea submarine descending under crushing ocean pressure waves & glowing sonar rings.
+   - "high_voltage_grid": Towering 4,00,000V power transmission tower with crackling electric arcs & transformer coils.
+   - "mega_dam_hydro": Giant concrete dam holding back surging water pressure with spinning golden hydro-turbine.
+   - "airplane_wing_sky": Commercial jet flying at 35,000 ft through storm clouds with lightning & wing lift vectors.
+   - "blueprint_cutaway": Precision mechanical gears, pistons & glowing golden engineering schematic blueprint.
+   - "clock_tension": Giant ticking neon clock + live pulsing pressure wave for critical failure/twist moments."""
+        arch_rules = """STRICT 8-BEAT VIRAL ENGINEERING STORYTELLING RULES:
+1. Write EXACTLY 7 fast, gripping scenes (total video 32 to 42 seconds, ~12-16 spoken words per scene).
+2. Scene 1 (BEAT 1 - Extreme Paradox Hook): Start immediately with `"सोचो यार..."` or `"क्या आपने कभी गौर किया है यार..."` + a concrete extreme number + `"सीधा साइंस तो यही कहेगा कि..."` + impossible question.
+3. Scene 2 (BEAT 2 - Myth Buster): Destroy the obvious wrong guess (`"बहुत से लोग सोचते हैं कि... पर यकीन मानो..."` with exact failure time like `"5 सेकंड में जलकर राख हो जाएगा"`).
+4. Scene 3 (BEAT 3 & 4 - Real Villain + Secret Weapon): Name the real physics danger (`"यहां का असली विलेन है..."`) and reveal the 100% authentic real engineering system/part!
+5. Scene 4 (BEAT 5 - Desi Everyday Analogy): Explain how it works using a relatable Indian everyday object (`"ठीक जैसे..."` e.g., pressure cooker whistle, bicycle tube, boiling milk, umbrella in rain -> `"ठीक इसी तरह..."`).
+6. Scene 5 (BEAT 6 - Secondary "Maut Ka Twist"): Drop a deadlier what-if edge case (`"लेकिन यहीं पर छुपा है सबसे खतरनाक ट्विस्ट... मान लो अगर..."`).
+7. Scene 6 (BEAT 7 - Backup Failsafe): Reveal the real secondary safety mechanism with crisp numbers (`"1 मिलीसेकंड में"`, `"बिना बिजली के"`).
+8. Scene 7 (BEAT 8 - Payoff & CTA): Tie both engineering marvels together in 1 punchy line + `"ऐसी ही रोमांचक इंजीनियरिंग के लिए सब्सक्राइब करें!"`.
+9. Use natural conversational Hindi with familiar English technical terms written cleanly in Devanagari (`प्रेशर`, `सेंसर`, `इंजन`, `वोल्टेज`, `ब्रेक`, `टर्बाइन`) — NEVER archaic Sanskritized Hindi (`अभियांत्रिकी`, `उपकरण`, `अत्यधिक`)."""
+        example_json = """{
+  "topic_slug": "Train 25000V Wire Rain Mystery",
+  "top_title": "25,000V TRAIN WIRE",
+  "yt_title": "तेज़ बारिश में 25,000V तार से Train में करंट क्यों नहीं फैलता? ⚡ #shorts",
+  "ig_caption": "सीधा साइंस तो यही कहेगा कि बारिश में पूरी Train को करंट लग जाना चाहिए! पर इंजीनियरों ने क्या कमाल किया है? 👇",
+  "hashtags": "#shorts #engineering #indianrailways #science #hindifacts",
+  "scenes": [
+    {
+      "scene_type": "bullet_train_track",
+      "badge_text": "25,000 VOLTS",
+      "impact_sfx": true,
+      "narration_hindi": "सोचो यार, तेज़ बारिश में 25,000 वोल्ट का खुला तार ट्रेन को छू रहा है, फिर भी करंट क्यों नहीं लगता?",
+      "subtitle_hinglish": "Tez baarish me 25,000V taar se Train me current kyun nahi lagta?"
+    }
+  ]
+}"""
+    else:
+        topic_rule = f'Use this exact topic: "{custom_topic}"' if custom_topic else f"Invent 1 FRESH, ultra-viral, curiosity-packed topic in this niche: {prof['prompt_focus']}"
+        scene_guide = """Choose a DIFFERENT cinematic "scene_type" for EVERY scene (never repeat!) strictly from:
+   - "hook_spotlight", "street_rain_talk", "eye_contact_lock", "mask_reveal", "mind_spark_neural", "chess_mastermind", "puppet_strings", "clock_tension", "crowd_spotlight", "walk_away_echo", "deep_talk_orbs", "brain_storm_finale"."""
+        arch_rules = """STRICT VIRAL STORYBOARD RULES:
 1. Write EXACTLY 6 fast, gripping scenes (total video 26 to 34 seconds).
-2. Scene 1 (0-4s): MASSIVE PATTERN-INTERRUPT HOOK (zero "Hello dosto", zero intro! Start with an irresistible psychological secret or shocking question).
-3. Scenes 2-5: Escalating punchy secrets/steps (11-15 natural spoken Hinglish/Hindi words per scene—sound like a real charismatic Indian storyteller, NOT textbook Hindi!).
-4. Scene 6: Jaw-dropping final twist + crisp save/comment hook (e.g. "Yeh trick try karne ke liye video save kar lo aur comment me YES likho!").
-5. Choose a DIFFERENT cinematic "scene_type" for EVERY scene (never repeat!) strictly from this list:
-   - "hook_spotlight": Dramatic spotlight beam slams down on glowing yellow narrator with shockwave rings.
-   - "street_rain_talk": Moody neon night street with falling rain, glowing lamp cone & puddle ripples.
-   - "eye_contact_lock": Dramatic close-up of glowing animated eyes with dilating pupils & golden gaze triangle!
-   - "mask_reveal": Character lifts a glowing smiling mask revealing a hidden dark expression underneath (fake people / hidden intent).
-   - "mind_spark_neural": Golden lightning spark shoots from yellow's finger into a glowing neural brain!
-   - "chess_mastermind": Two minds facing across a neon perspective chessboard with a glowing golden King piece (strategy / power).
-   - "puppet_strings": Glowing crimson/gold puppet strings hovering above a silhouette (manipulation / control).
-   - "clock_tension": Giant ticking neon clock + live pulsing ECG heartbeat wave behind characters (pressure / 3-second rule).
-   - "crowd_spotlight": Yellow stands in a golden spotlight while 3 shadowed people turn toward him (respect / attraction).
-   - "walk_away_echo": Yellow walks away into misty rain while white freezes with pulsing thoughts.
-   - "deep_talk_orbs": Seated deep conversation with glowing floating memory orbs rising between them.
-   - "brain_storm_finale": Swirling neon thought vortex & glowing energy rings around character for finale/CTA.
-6. For each scene also include:
-   - "badge_text": Short 2-3 word ALL-CAPS neon pill tag (e.g. "99% MISS THIS", "SECRET #1", "EYE LOCK", "MIND GAME", "SAVE THIS").
-   - "impact_sfx": true on the 2-3 most dramatic scenes (Scene 1 hook + big twist), false otherwise.
-7. Also return:
-   - "topic_slug": Short unique English topic name (3-6 words).
-   - "top_title": Ultra-punchy 2-3 word ALL-CAPS title (e.g. "FAKE FRIENDS", "MIND CONTROL", "SILENT POWER").
-   - "yt_title": Scroll-stopping Hinglish YouTube Shorts title (42-68 chars) + 1 emoji + #shorts.
-   - "ig_caption": 2-line engaging Hinglish caption with a comment-bait question.
-   - "hashtags": 5 focused hashtags starting with {prof['tags']}.
-
-Return ONLY valid JSON:
-{{
+2. Scene 1 (0-4s): MASSIVE PATTERN-INTERRUPT HOOK (zero intro! Start with an irresistible psychological secret or shocking question).
+3. Scenes 2-5: Escalating punchy secrets/steps (11-15 natural spoken Hinglish/Hindi words per scene).
+4. Scene 6: Jaw-dropping final twist + crisp save/comment hook."""
+        example_json = """{
   "topic_slug": "Spot Fake Friends In 5 Seconds",
   "top_title": "FAKE FRIENDS",
   "yt_title": "Nakli dost ko 5 second me aise pehchano 😱 #shorts",
-  "ig_caption": "99% log is ek chhoti si aadat ko ignore kar dete hain! Kya aapki life me bhi aisa koi hai? 👇",
-  "hashtags": "{prof['tags']}",
+  "ig_caption": "99% log is ek chhoti si aadat ko ignore kar dete hain! 👇",
+  "hashtags": "#shorts #psychology #darkpsychology #mindfacts #reels",
   "scenes": [
-    {{
+    {
       "scene_type": "mask_reveal",
       "badge_text": "99% MISS THIS",
       "impact_sfx": true,
       "narration_hindi": "अगर कोई तुम्हारे सामने मीठा बनता है, तो उसका असली चेहरा पाँच सेकंड में ऐसे देखो।",
       "subtitle_hinglish": "Agar koi samne meetha banta hai toh asli chehra 5 second me dekho"
-    }}
+    }
   ]
-}}"""
+}"""
+
+    prompt = f"""You are India's #1 faceless animated Shorts & Reels director (2M+ views per reel, 98% retention).
+Niche: {prof['label']}
+Tone: {prof['tone']}
+{topic_rule}
+NEVER repeat these past topics: [{avoid_list}].
+
+{arch_rules}
+
+{scene_guide}
+- For each scene include:
+  - "badge_text": Short 2-3 word ALL-CAPS neon pill tag (e.g. "25,000 VOLTS", "MAUT KA TWIST", "REAL SCIENCE", "FAILSAFE").
+  - "impact_sfx": true on the 2-3 most dramatic scenes (Scene 1 hook + big twist), false otherwise.
+- Also return:
+  - "topic_slug": Short unique English topic name (3-6 words).
+  - "top_title": Ultra-punchy 2-3 word ALL-CAPS title (e.g. "25,000V TRAIN", "JET TURBINE", "DEEP SUBMARINE").
+  - "yt_title": Scroll-stopping Hindi/Hinglish YouTube Shorts title (42-68 chars) + 1 emoji + #shorts.
+  - "ig_caption": 2-line engaging Hinglish caption with a comment-bait question.
+  - "hashtags": 5 focused hashtags starting with {prof['tags']}.
+
+Return ONLY valid JSON matching this schema:
+{example_json}"""
 
     payload = json.dumps({
         "contents": [{"parts": [{"text": prompt}]}],
@@ -544,13 +595,24 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
 
     return timings, total_dur, lip_env
 
-# ================= STEP 3: 24FPS CINEMATIC 2D ANIMATION ENGINE =================
+# ================= STEP 3: 24FPS CINEMATIC 2D ENGINEERING & STORY ANIMATION ENGINE =================
 
 def draw_limb(draw, p1, p2, width, color):
     draw.line([p1, p2], fill=color, width=width)
     r = width * 0.5
     for px, py in (p1, p2):
         draw.ellipse((px - r, py - r, px + r, py + r), fill=color)
+
+def draw_gear(draw, cx, cy, r_outer, r_inner, teeth, angle, fill_col, outline_col):
+    pts = []
+    steps = teeth * 4
+    for i in range(steps):
+        ang = angle + (2.0 * math.pi * i / steps)
+        rad = r_outer if (i % 4 in (0, 1)) else r_inner
+        pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+    draw.polygon(pts, fill=fill_col, outline=outline_col)
+    hr = r_inner * 0.42
+    draw.ellipse((cx - hr, cy - hr, cx + hr, cy + hr), fill=(8, 10, 18, 255), outline=outline_col, width=3)
 
 def draw_stylized_character(draw, cx, foot_y, scale=1.0, color=(255, 214, 58, 255), facing=1,
                             pose="explain", t=0.0, mouth_open=0.0, blink=False, expr="calm",
@@ -733,7 +795,7 @@ def draw_stylized_character(draw, cx, foot_y, scale=1.0, color=(255, 214, 58, 25
 def make_scene_backdrop(scene_type):
     bg = Image.new("RGBA", (W, H), (5, 6, 12, 255))
     d = ImageDraw.Draw(bg)
-    top_col = (14, 16, 30) if scene_type not in ("puppet_strings", "clock_tension", "mask_reveal") else (22, 8, 16)
+    top_col = (10, 18, 34) if scene_type in ("submarine_deep_sea", "mega_dam_hydro", "airplane_wing_sky") else (16, 18, 30)
     for y in range(0, H, 8):
         u = y / H
         r = int(top_col[0] * (1 - u) + 4 * u)
@@ -745,56 +807,50 @@ def make_scene_backdrop(scene_type):
     lc2 = (26, 29, 42, 255)
     floor_y = 930
 
-    if scene_type in ("street_rain_talk", "walk_away_echo"):
+    if scene_type == "blueprint_cutaway":
+        for gx in range(0, W, 48):
+            d.line([(gx, 180), (gx, 1020)], fill=(22, 34, 52, 130), width=1)
+        for gy in range(180, 1020, 48):
+            d.line([(0, gy), (W, gy)], fill=(22, 34, 52, 130), width=1)
+        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
+    elif scene_type == "bullet_train_track":
+        d.line([(0, 420), (W, 420)], fill=(65, 210, 255, 160), width=3)
+        d.line([(0, 442), (W, 442)], fill=(45, 70, 95, 130), width=2)
+        for px in (110, 610):
+            d.line([(px, 380), (px, floor_y)], fill=(40, 46, 64, 255), width=6)
+            d.line([(px, 420), (px + (40 if px < 300 else -40), 420)], fill=(65, 210, 255, 180), width=4)
+        d.line([(0, floor_y), (W, floor_y)], fill=(120, 135, 160, 255), width=5)
+        d.line([(0, floor_y + 12), (W, floor_y + 12)], fill=(55, 62, 82, 255), width=4)
+    elif scene_type == "high_voltage_grid":
+        tx = W // 2
+        d.line([(tx - 110, floor_y), (tx - 32, 310)], fill=(55, 64, 86, 255), width=6)
+        d.line([(tx + 110, floor_y), (tx + 32, 310)], fill=(55, 64, 86, 255), width=6)
+        for cy_arm, aw in ((390, 175), (510, 225), (640, 195)):
+            d.line([(tx - aw, cy_arm), (tx + aw, cy_arm)], fill=(65, 75, 98, 255), width=6)
+            d.line([(0, cy_arm + 16), (tx - aw, cy_arm + 12)], fill=(40, 180, 255, 110), width=2)
+            d.line([(tx + aw, cy_arm + 12), (W, cy_arm + 16)], fill=(40, 180, 255, 110), width=2)
+        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
+    elif scene_type == "mega_dam_hydro":
+        d.polygon([(140, floor_y), (235, 360), (315, 360), (345, floor_y)], fill=(34, 40, 56, 255), outline=(85, 98, 125, 255), width=3)
+        d.rectangle((0, 410, 225, floor_y), fill=(16, 58, 96, 170))
+        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
+    elif scene_type in ("street_rain_talk", "walk_away_echo"):
         d.rectangle((495, 470, 680, floor_y), fill=(11, 13, 22, 255), outline=lc2, width=2)
         d.rectangle((25, 540, 160, floor_y), fill=(9, 11, 19, 255), outline=lc2, width=2)
-        for wy in range(505, 860, 52):
-            for wx in (520, 575, 628):
-                lit = ((wx + wy) % 7 == 0)
-                d.rectangle((wx, wy, wx + 26, wy + 24), fill=(72, 62, 32, 255) if lit else (16, 18, 28, 255), outline=lc2, width=1)
-        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        od = ImageDraw.Draw(ov)
-        od.ellipse((555, 225, 635, 305), fill=(130, 150, 190, 55))
-        od.polygon([(148, 395), (188, 395), (355, floor_y), (15, floor_y)], fill=(255, 215, 110, 34))
-        ov = ov.filter(ImageFilter.GaussianBlur(radius=6))
-        bg = Image.alpha_composite(bg, ov)
-        d2 = ImageDraw.Draw(bg)
-        d2.line([(92, 385), (92, floor_y)], fill=lc, width=5)
-        d2.arc((92, 345, 185, 425), 180, 335, fill=lc, width=5)
-        d2.ellipse((158, 378, 194, 400), fill=(255, 225, 130, 255))
-        d2.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-        d2.line([(0, floor_y + 68), (W, floor_y + 68)], fill=lc2, width=2)
-    elif scene_type == "chess_mastermind":
-        d.line([(0, floor_y), (W, floor_y)], fill=(70, 60, 35, 255), width=3)
-        vx, vy = W // 2, 650
-        for gx in range(-2, 9):
-            bx = gx * 120 - 120
-            d.line([(vx + (bx - vx) * 0.25, floor_y - 120), (bx, H)], fill=(45, 48, 68, 175), width=2)
-        for gy in (810, 845, 885, 930, 985, 1050, 1130):
-            d.line([(0, gy), (W, gy)], fill=(42, 44, 62, 165), width=2)
+        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
     elif scene_type == "clock_tension":
         cx, cy, cr = W // 2, 575, 255
         d.ellipse((cx - cr, cy - cr, cx + cr, cy + cr), fill=(12, 10, 18, 200), outline=(140, 42, 55, 165), width=4)
-        d.ellipse((cx - cr + 18, cy - cr + 18, cx + cr - 18, cy + cr - 18), outline=(70, 32, 42, 120), width=2)
         for h in range(12):
             ang = math.radians(h * 30)
-            p0 = (cx + math.cos(ang) * (cr - 30), cy + math.sin(ang) * (cr - 30))
-            p1 = (cx + math.cos(ang) * (cr - 10), cy + math.sin(ang) * (cr - 10))
-            d.line([p0, p1], fill=(210, 75, 85, 180), width=4 if h % 3 == 0 else 2)
+            d.line([(cx + math.cos(ang)*(cr-30), cy + math.sin(ang)*(cr-30)), (cx + math.cos(ang)*(cr-10), cy + math.sin(ang)*(cr-10))],
+                   fill=(210, 75, 85, 180), width=4 if h % 3 == 0 else 2)
         d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-    elif scene_type == "deep_talk_orbs":
-        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-        for sx in (185, 535):
-            d.rectangle((sx - 40, floor_y - 76, sx + 40, floor_y - 62), fill=(26, 28, 38, 255), outline=lc, width=2)
-            d.line([(sx - 28, floor_y - 62), (sx - 34, floor_y)], fill=lc, width=4)
-            d.line([(sx + 28, floor_y - 62), (sx + 34, floor_y)], fill=lc, width=4)
-    elif scene_type == "eye_contact_lock":
-        for r in (130, 230, 340, 460):
-            d.ellipse((W//2 - r, 580 - r, W//2 + r, 580 + r), outline=(28, 34, 48, 125), width=2)
     else:
-        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
         for r in (150, 275, 410):
-            d.ellipse((W//2 - r, 590 - r, W//2 + r, 590 + r), outline=(24, 28, 42, 130), width=2)
+            d.ellipse((W//2 - r, 590 - r, W//2 + r, 590 + r), outline=(24, 34, 52, 130), width=2)
+        if scene_type not in ("submarine_deep_sea", "airplane_wing_sky", "jet_engine_turbine"):
+            d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
 
     return bg
 
@@ -892,7 +948,101 @@ def render_scene_frame(bg_img, scene_type, local_t, scene_dur, mouth_open, globa
         mcol = (255, 215, 95, da) if di % 3 != 0 else (90, 220, 255, da)
         fd.ellipse((dx - rr, dy - rr, dx + rr, dy + rr), fill=mcol)
 
-    if scene_type == "hook_spotlight":
+    if scene_type == "bullet_train_track":
+        for si in range(14):
+            sx = W - ((global_t * 950 + si * 97) % (W + 180))
+            sy = 460 + (si * 33) % 430
+            fd.line([(sx, sy), (sx + 110, sy)], fill=(90, 225, 255, 95), width=2)
+        ty = 760 + math.sin(global_t * 24.0) * 2.5
+        tx = 85 + math.sin(global_t * 2.2) * 28
+        fd.polygon([(tx, ty + 145), (tx + 430, ty + 145), (tx + 545, ty + 112), (tx + 440, ty + 35), (tx, ty + 35)],
+                   fill=(24, 30, 46, 255), outline=(255, 214, 58, 255), width=4)
+        fd.line([(tx + 10, ty + 96), (tx + 515, ty + 96)], fill=(255, 214, 58, 255), width=6)
+        for wx in range(int(tx + 35), int(tx + 390), 68):
+            fd.rounded_rectangle((wx, ty + 52, wx + 46, ty + 82), radius=6, fill=(75, 230, 255, 220))
+        for whx in (tx + 85, tx + 175, tx + 335, tx + 425):
+            fd.ellipse((whx - 24, floor_y - 46, whx + 24, floor_y - 2), fill=(40, 45, 60, 255), outline=(255, 214, 58, 255), width=4)
+        px_top = tx + 210
+        fd.line([(tx + 175, ty + 35), (px_top + 25, 580), (px_top, 420)], fill=(255, 214, 58, 255), width=5)
+        gd.ellipse((px_top/4 - 16, 420/4 - 16, px_top/4 + 16, 420/4 + 16), fill=cyan_glow)
+        for spk in range(7):
+            ang = global_t * 19.0 + spk * 0.9
+            slen = 18 + (spk % 3) * 14
+            fd.line([(px_top, 420), (px_top + math.cos(ang)*slen, 420 + math.sin(ang)*slen)], fill=(120, 245, 255, 240), width=3)
+
+    elif scene_type == "jet_engine_turbine":
+        cx, cy = W // 2, 600
+        for fi in range(9):
+            fy = 420 + fi * 44
+            off = (global_t * 520 + fi * 65) % 260
+            fd.line([(40 + off, fy), (135 + off, fy)], fill=(70, 225, 255, 130), width=3)
+            fd.line([(W - 260 + off, fy), (W - 165 + off, fy)], fill=(255, 130, 55, 150), width=4)
+        gd.ellipse(((cx - 190)//4, (cy - 190)//4, (cx + 190)//4, (cy + 190)//4), fill=(255, 120, 35, 155))
+        fd.ellipse((cx - 210, cy - 210, cx + 210, cy + 210), fill=(16, 20, 32, 255), outline=(255, 214, 58, 255), width=6)
+        fd.ellipse((cx - 176, cy - 176, cx + 176, cy + 176), fill=(32, 14, 18, 255), outline=(255, 95, 45, 220), width=3)
+        n_blades = 16
+        for bi in range(n_blades):
+            ang = global_t * 6.5 + (2.0 * math.pi * bi / n_blades)
+            x1, y1 = cx + math.cos(ang) * 44, cy + math.sin(ang) * 44
+            x2, y2 = cx + math.cos(ang + 0.24) * 168, cy + math.sin(ang + 0.24) * 168
+            fd.line([(x1, y1), (x2, y2)], fill=(255, 222, 95, 245), width=9)
+        fd.ellipse((cx - 48, cy - 48, cx + 48, cy + 48), fill=(255, 214, 58, 255), outline=(255, 250, 220, 255), width=3)
+
+    elif scene_type == "submarine_deep_sea":
+        cx, cy = W // 2, 610 + math.sin(global_t * 2.2) * 14
+        for ai in range(8):
+            ang = ai * math.pi / 4
+            pulse = 250 - ((global_t * 70) % 45)
+            p0 = (cx + math.cos(ang) * (pulse + 45), cy + math.sin(ang) * (pulse * 0.72 + 35))
+            p1 = (cx + math.cos(ang) * pulse, cy + math.sin(ang) * (pulse * 0.72))
+            fd.line([p0, p1], fill=(60, 225, 255, 190), width=4)
+        gd.ellipse(((cx - 220)//4, (cy - 90)//4, (cx + 220)//4, (cy + 90)//4), fill=cyan_glow)
+        fd.rounded_rectangle((cx - 230, cy - 68, cx + 230, cy + 68), radius=68, fill=(18, 26, 44, 255), outline=(255, 214, 58, 255), width=5)
+        fd.rounded_rectangle((cx - 55, cy - 122, cx + 45, cy - 64), radius=14, fill=(24, 34, 56, 255), outline=(255, 214, 58, 255), width=4)
+        fd.line([(cx - 10, cy - 122), (cx - 10, cy - 156), (cx + 16, cy - 156)], fill=(255, 214, 58, 255), width=5)
+        for wx in (-120, -40, 40, 120):
+            fd.ellipse((cx + wx - 16, cy - 16, cx + wx + 16, cy + 16), fill=(70, 235, 255, 235), outline=(255, 245, 210, 255), width=2)
+
+    elif scene_type == "high_voltage_grid":
+        tx = W // 2
+        for cy_arm, aw in ((390, 175), (510, 225), (640, 195)):
+            for side in (-1, 1):
+                ix, iy = tx + side * aw, cy_arm + 12
+                gd.ellipse((ix/4 - 12, iy/4 - 12, ix/4 + 12, iy/4 + 12), fill=cyan_glow)
+                pts = [(ix, iy)]
+                for k in range(1, 7):
+                    pts.append((ix + math.sin(global_t * 32 + k * 2.3 + cy_arm) * 26, iy + k * 14))
+                fd.line(pts, fill=(90, 240, 255, 245), width=4)
+        draw_stylized_character(gd, 180/4, floor_y/4, 0.25*1.05, y_glow, 1, "point_up", global_t, draw_face=False)
+        draw_stylized_character(fd, 180, floor_y, 1.05, y_col, 1, "point_up", global_t, mouth_open, blink_y, "intense")
+
+    elif scene_type == "mega_dam_hydro":
+        for wi in range(5):
+            wy = 440 + wi * 95 + math.sin(global_t * 4.0 + wi) * 8
+            fd.line([(20, wy), (205, wy)], fill=(70, 225, 255, 190), width=4)
+        tcx, tcy = 485, 760
+        gd.ellipse(((tcx - 110)//4, (tcy - 110)//4, (tcx + 110)//4, (tcy + 110)//4), fill=y_glow)
+        draw_gear(fd, tcx, tcy, 115, 86, 12, global_t * 3.2, (36, 42, 60, 255), (255, 214, 58, 255))
+        fd.line([(325, 670), (tcx - 40, tcy - 20)], fill=(80, 235, 255, 235), width=14)
+
+    elif scene_type == "airplane_wing_sky":
+        cx, cy = W // 2, 595 + math.sin(global_t * 2.5) * 14
+        if int(global_t * 3) % 2 == 0:
+            bolt = [(cx - 80, 240), (cx - 25, 380), (cx - 65, 395), (cx - 5, 535)]
+            gd.line([(p[0]/4, p[1]/4) for p in bolt], fill=cyan_glow, width=6)
+            fd.line(bolt, fill=(140, 245, 255, 245), width=5)
+        gd.ellipse(((cx - 210)//4, (cy - 70)//4, (cx + 210)//4, (cy + 70)//4), fill=y_glow)
+        fd.polygon([(cx - 250, cy + 20), (cx + 220, cy + 20), (cx + 275, cy - 5), (cx + 210, cy - 32), (cx - 210, cy - 32), (cx - 255, cy - 95), (cx - 285, cy - 95)],
+                   fill=(22, 28, 44, 255), outline=(255, 214, 58, 255), width=4)
+        fd.polygon([(cx - 35, cy + 5), (cx + 75, cy + 5), (cx - 15, cy + 125), (cx - 75, cy + 125)],
+                   fill=(32, 40, 62, 255), outline=(255, 214, 58, 255), width=4)
+
+    elif scene_type == "blueprint_cutaway":
+        gd.ellipse((240//4, 460//4, 480//4, 720//4), fill=y_glow)
+        draw_gear(gd, 295, 560, 125, 95, 12, global_t * 1.8, (24, 30, 46, 255), (255, 214, 58, 255))
+        draw_gear(gd, 478, 685, 88, 65, 9, -global_t * 2.4 + 0.3, (24, 30, 46, 255), (65, 225, 255, 255))
+
+    elif scene_type == "hook_spotlight":
         beam_w = 180 + math.sin(global_t * 3.0) * 14
         fd.polygon([(W//2 - 60, 220), (W//2 + 60, 220), (W//2 + beam_w, floor_y + 20), (W//2 - beam_w, floor_y + 20)],
                    fill=(255, 210, 65, 26))
@@ -911,16 +1061,8 @@ def render_scene_frame(bg_img, scene_type, local_t, scene_dur, mouth_open, globa
             rx = (ri * 47 + global_t * 140) % (W + 120) - 60
             ry = (ri * 79 + global_t * 620) % 740 + 200
             fd.line([(rx, ry), (rx - 9, ry + 26)], fill=(150, 185, 225, 85), width=2)
-        for pi in range(3):
-            rr = 8 + ((global_t * 38 + pi * 18) % 44)
-            rx = 160 + pi * 200
-            fd.ellipse((rx - rr, floor_y + 18 - rr*0.25, rx + rr, floor_y + 18 + rr*0.25),
-                       outline=(160, 195, 235, int(max(0, 140 - rr * 3))), width=2)
-        gd.ellipse((155//4, 372//4, 200//4, 412//4), fill=(255, 225, 130, 160))
         draw_stylized_character(gd, 205/4, floor_y/4, 0.25*1.12, y_glow, 1, "explain", global_t, draw_face=False)
         draw_stylized_character(gd, 520/4, floor_y/4, 0.25*1.12, w_glow, -1, "think", global_t, draw_face=False)
-        fd.ellipse((135, floor_y - 10, 275, floor_y + 14), fill=(255, 200, 40, 55))
-        fd.ellipse((455, floor_y - 10, 585, floor_y + 14), fill=(220, 235, 255, 32))
         draw_stylized_character(fd, 205, floor_y, 1.12, y_col, 1, "explain", global_t, mouth_open, blink_y, "intense")
         draw_stylized_character(fd, 520, floor_y, 1.12, w_col, -1, "think", global_t, 0.0, blink_w, "curious")
 
@@ -931,88 +1073,34 @@ def render_scene_frame(bg_img, scene_type, local_t, scene_dur, mouth_open, globa
             gd.ellipse(((ex - ew)//4, (cy - eh)//4, (ex + ew)//4, (cy + eh)//4), fill=(255, 195, 45, 155))
             fd.ellipse((ex - ew, cy - eh, ex + ew, cy + eh), fill=(250, 248, 238, 245), outline=(255, 205, 55, 255), width=4)
             if not blink_y:
-                ang = global_t * 2.2
-                px = ex + math.cos(ang) * 20
-                py = cy + math.sin(ang) * 10
-                ir = 34 + mouth_open * 5
-                fd.ellipse((px - ir, py - ir, px + ir, py + ir), fill=(225, 145, 20, 255))
-                pr = 16 + math.sin(global_t * 4.0) * 3
-                fd.ellipse((px - pr, py - pr, px + pr, py + pr), fill=(12, 12, 18, 255))
-                fd.ellipse((px - 10, py - 12, px - 2, py - 4), fill=(255, 255, 255, 240))
-        pts = [(220, cy), (500, cy), (360, cy + 205), (220, cy)]
-        for k in range(3):
-            fd.line([pts[k], pts[k+1]], fill=(255, 214, 58, 185), width=3)
-        seg_u = (global_t * 1.1) % 3.0
-        si = int(seg_u)
-        sf = seg_u - si
-        lx = pts[si][0] * (1 - sf) + pts[si+1][0] * sf
-        ly = pts[si][1] * (1 - sf) + pts[si+1][1] * sf
-        gd.ellipse((lx/4 - 6, ly/4 - 6, lx/4 + 6, ly/4 + 6), fill=(255, 65, 80, 255))
-        fd.ellipse((lx - 9, ly - 9, lx + 9, ly + 9), fill=(255, 245, 200, 255))
+                px = ex + math.cos(global_t * 2.2) * 20
+                py = cy + math.sin(global_t * 2.2) * 10
+                fd.ellipse((px - 34, py - 34, px + 34, py + 34), fill=(225, 145, 20, 255))
+                fd.ellipse((px - 16, py - 16, px + 16, py + 16), fill=(12, 12, 18, 255))
 
     elif scene_type == "mask_reveal":
         gd.ellipse((240//4, 480//4, 480//4, 880//4), fill=(245, 45, 70, 95))
         draw_stylized_character(gd, 310/4, floor_y/4, 0.25*1.22, w_glow, 1, "hold_mask", global_t, draw_face=False)
-        fd.ellipse((225, floor_y - 12, 395, floor_y + 16), fill=(255, 60, 80, 48))
         info = draw_stylized_character(fd, 310, floor_y, 1.22, (238, 242, 252, 255), 1, "hold_mask", global_t, mouth_open, blink_w, "intense")
         mx, my = info["hand1"][0] + 22 + math.sin(prog * math.pi) * 28, info["hand1"][1] - 12
-        mr = 52
-        gd.ellipse(((mx - mr)//4, (my - mr)//4, (mx + mr)//4, (my + mr)//4), fill=(255, 205, 50, 210))
-        fd.ellipse((mx - mr, my - mr, mx + mr, my + mr), fill=(255, 218, 72, 245), outline=(255, 248, 190, 255), width=3)
-        fd.arc((mx - 26, my - 22, mx - 6, my - 4), 190, 350, fill=(20, 18, 24, 255), width=4)
-        fd.arc((mx + 6, my - 22, mx + 26, my - 4), 190, 350, fill=(20, 18, 24, 255), width=4)
-        fd.arc((mx - 24, my - 4, mx + 24, my + 28), 15, 165, fill=(20, 18, 24, 255), width=5)
+        fd.ellipse((mx - 52, my - 52, mx + 52, my + 52), fill=(255, 218, 72, 245), outline=(255, 248, 190, 255), width=3)
 
     elif scene_type == "mind_spark_neural":
         draw_stylized_character(gd, 190/4, floor_y/4, 0.25*1.12, y_glow, 1, "offer", global_t, draw_face=False)
         draw_stylized_character(gd, 525/4, floor_y/4, 0.25*1.12, cyan_glow, -1, "think", global_t, draw_face=False)
-        fd.ellipse((120, floor_y - 10, 260, floor_y + 14), fill=(255, 200, 40, 55))
-        fd.ellipse((460, floor_y - 10, 590, floor_y + 14), fill=(60, 220, 255, 42))
-        y_info = draw_stylized_character(fd, 190, floor_y, 1.12, y_col, 1, "offer", global_t, mouth_open, blink_y, "intense")
-        w_info = draw_stylized_character(fd, 525, floor_y, 1.12, w_col, -1, "think", global_t, 0.0, blink_w, "curious")
-
-        p0 = y_info["hand1"]
-        p2 = (w_info["head"][0] - 10, w_info["head"][1] - 12)
-        p1 = ((p0[0] + p2[0]) * 0.5, min(p0[1], p2[1]) - 115)
-        pts = []
-        for k in range(21):
-            u = k / 20.0
-            bx = (1-u)**2*p0[0] + 2*(1-u)*u*p1[0] + u**2*p2[0]
-            by = (1-u)**2*p0[1] + 2*(1-u)*u*p1[1] + u**2*p2[1]
-            jit = math.sin(global_t * 28.0 + k * 2.1) * 9.0 * math.sin(u * math.pi)
-            pts.append((bx, by + jit))
-        fd.line(pts, fill=(255, 220, 75, 220), width=4)
-        fd.line(pts, fill=(255, 252, 230, 255), width=2)
-        hx, hy = w_info["head"]
-        nodes = [(hx + math.cos(global_t*1.2 + a)*68, hy + math.sin(global_t*1.2 + a)*56) for a in [k*math.pi/3 for k in range(6)]]
-        for a in range(6):
-            fd.line([nodes[a], nodes[(a+1)%6]], fill=(65, 225, 255, 130), width=2)
-            fd.line([(hx, hy), nodes[a]], fill=(255, 215, 75, 110), width=2)
-            fd.ellipse((nodes[a][0]-5, nodes[a][1]-5, nodes[a][0]+5, nodes[a][1]+5), fill=(90, 235, 255, 240))
+        draw_stylized_character(fd, 190, floor_y, 1.12, y_col, 1, "offer", global_t, mouth_open, blink_y, "intense")
+        draw_stylized_character(fd, 525, floor_y, 1.12, w_col, -1, "think", global_t, 0.0, blink_w, "curious")
 
     elif scene_type == "chess_mastermind":
-        draw_stylized_character(gd, 165/4, (floor_y - 30)/4, 0.25*1.05, y_glow, 1, "think", global_t, draw_face=False)
-        draw_stylized_character(gd, 555/4, (floor_y - 30)/4, 0.25*1.05, w_glow, -1, "think", global_t, draw_face=False)
         draw_stylized_character(fd, 165, floor_y - 30, 1.05, y_col, 1, "think", global_t, mouth_open, blink_y, "intense")
         draw_stylized_character(fd, 555, floor_y - 30, 1.05, w_col, -1, "think", global_t, 0.0, blink_w, "curious")
         ky = 900 - math.sin(global_t * 2.6) * 16
-        gd.ellipse((W//8 - 18, (ky - 110)//4, W//8 + 18, ky//4), fill=(255, 200, 45, 210))
         draw_glowing_chess_king(fd, W // 2, ky, s=1.35, col=(255, 216, 62, 255))
 
     elif scene_type == "puppet_strings":
-        bar_y = 335 + math.sin(global_t * 2.5) * 14
-        tilt = math.sin(global_t * 2.5) * 18
-        bl, br = (W//2 - 125, bar_y - tilt), (W//2 + 125, bar_y + tilt)
-        gd.line([(bl[0]/4, bl[1]/4), (br[0]/4, br[1]/4)], fill=red_glow, width=4)
-        fd.line([bl, br], fill=(255, 70, 85, 255), width=8)
-        fd.ellipse((bl[0]-7, bl[1]-7, bl[0]+7, bl[1]+7), fill=(255, 215, 75, 255))
-        fd.ellipse((br[0]-7, br[1]-7, br[0]+7, br[1]+7), fill=(255, 215, 75, 255))
-
-        draw_stylized_character(gd, W/8, floor_y/4, 0.25*1.16, red_glow, 1, "puppet", global_t, draw_face=False)
-        fd.ellipse((W//2 - 75, floor_y - 10, W//2 + 75, floor_y + 14), fill=(255, 55, 75, 45))
         info = draw_stylized_character(fd, W//2, floor_y, 1.16, w_col, 1, "puppet", global_t, mouth_open * 0.4, blink_w, "sad")
-        for p_top, p_bot in ((bl, info["hand2"]), (br, info["hand1"]), ((W//2, bar_y), (info["head"][0], info["head"][1] - 46))):
-            fd.line([p_top, p_bot], fill=(255, 95, 105, 195), width=3)
+        fd.line([(W//2 - 125, 335), info["hand2"]], fill=(255, 95, 105, 195), width=3)
+        fd.line([(W//2 + 125, 335), info["hand1"]], fill=(255, 95, 105, 195), width=3)
 
     elif scene_type == "clock_tension":
         cx, cy = W // 2, 575
@@ -1021,81 +1109,15 @@ def render_scene_frame(bg_img, scene_type, local_t, scene_dur, mouth_open, globa
         fd.line([(cx, cy), (cx + math.cos(min_ang) * 145, cy + math.sin(min_ang) * 145)], fill=(255, 214, 58, 220), width=7)
         fd.line([(cx, cy), (cx + math.cos(sec_ang) * 205, cy + math.sin(sec_ang) * 205)], fill=(255, 55, 75, 245), width=4)
         fd.ellipse((cx - 10, cy - 10, cx + 10, cy + 10), fill=(255, 225, 120, 255))
-
-        ecg = []
-        for x in range(40, W - 40, 8):
-            u = ((x / 180.0) - global_t * 1.4) % 1.0
-            spike = 0.0
-            if 0.44 < u < 0.49:
-                spike = -55 * math.sin((u - 0.44) / 0.05 * math.pi)
-            elif 0.49 <= u < 0.53:
-                spike = 32 * math.sin((u - 0.49) / 0.04 * math.pi)
-            ecg.append((x, 795 + spike))
-        fd.line(ecg, fill=(255, 55, 75, 215), width=4)
-
         draw_stylized_character(gd, 200/4, floor_y/4, 0.25*1.08, y_glow, 1, "explain", global_t, draw_face=False)
-        draw_stylized_character(gd, 520/4, floor_y/4, 0.25*1.08, w_glow, -1, "listen", global_t, draw_face=False)
         draw_stylized_character(fd, 200, floor_y, 1.08, y_col, 1, "explain", global_t, mouth_open, blink_y, "intense")
-        draw_stylized_character(fd, 520, floor_y, 1.08, w_col, -1, "listen", global_t, 0.0, blink_w, "curious")
-
-    elif scene_type == "crowd_spotlight":
-        fd.polygon([(115, 230), (235, 230), (295, floor_y + 15), (55, floor_y + 15)], fill=(255, 210, 65, 28))
-        draw_stylized_character(gd, 175/4, floor_y/4, 0.25*1.12, y_glow, 1, "explain", global_t, draw_face=False)
-        fd.ellipse((100, floor_y - 10, 250, floor_y + 14), fill=(255, 205, 45, 65))
-        draw_stylized_character(fd, 175, floor_y, 1.12, y_col, 1, "explain", global_t, mouth_open, blink_y, "smile")
-        for cx_c, sc_c, col_c in ((430, 0.96, (175, 182, 202, 235)), (535, 1.04, (215, 222, 240, 245)), (630, 1.08, w_col)):
-            draw_stylized_character(fd, cx_c, floor_y, sc_c, col_c, -1, "think" if cx_c > 500 else "listen", global_t + cx_c*0.01, 0.0, blink_w, "curious")
-
-    elif scene_type == "walk_away_echo":
-        yx = 345 - prog * 230
-        draw_stylized_character(gd, yx/4, floor_y/4, 0.25*1.08, y_glow, -1, "walk", global_t, draw_face=False)
-        draw_stylized_character(gd, 525/4, floor_y/4, 0.25*1.12, w_glow, -1, "think", global_t, draw_face=False)
-        fd.ellipse((yx - 65, floor_y - 10, yx + 65, floor_y + 14), fill=(255, 200, 40, 48))
-        fd.ellipse((460, floor_y - 10, 590, floor_y + 14), fill=(255, 255, 255, 28))
-        draw_stylized_character(fd, yx, floor_y, 1.08, y_col, -1, "walk", global_t, mouth_open * 0.5, blink_y, "calm")
-        w_info = draw_stylized_character(fd, 525, floor_y, 1.12, w_col, -1, "think", global_t, 0.0, blink_w, "sad")
-        hx, hy = w_info["head"]
-        for ri in range(3):
-            rr = 36 + ((global_t * 36 + ri * 28) % 85)
-            fd.ellipse((hx - rr, hy - rr, hx + rr, hy + rr), outline=(140, 210, 255, int(max(0, 180 - rr * 2))), width=2)
-
-    elif scene_type == "deep_talk_orbs":
-        gd.ellipse((325//4, (floor_y - 35)//4, 395//4, (floor_y + 10)//4), fill=(255, 205, 65, 210))
-        draw_stylized_character(gd, 185/4, floor_y/4, 0.25*1.08, y_glow, 1, "sit", global_t, draw_face=False)
-        draw_stylized_character(gd, 535/4, floor_y/4, 0.25*1.08, w_glow, -1, "sit", global_t, draw_face=False)
-        fd.polygon([(332, floor_y - 34), (388, floor_y - 34), (440, floor_y - 210), (280, floor_y - 210)],
-                   fill=(255, 212, 75, int(34 + 18 * math.sin(global_t * 3.5))))
-        fd.rectangle((332, floor_y - 38, 388, floor_y), fill=(35, 32, 26, 255), outline=(240, 200, 85, 235), width=3)
-        for oi in range(7):
-            ph = (global_t * 0.45 + oi / 7.0) % 1.0
-            ox = 360 + math.sin(ph * 6.0 + oi) * 42
-            oy = (floor_y - 48) - ph * 290
-            orad = 6 + (oi % 3) * 3
-            oa = int(math.sin(ph * math.pi) * 235)
-            fd.ellipse((ox - orad, oy - orad, ox + orad, oy + orad), fill=(255, 224, 110, oa))
-        draw_stylized_character(fd, 185, floor_y, 1.08, y_col, 1, "sit", global_t, mouth_open, blink_y, "smile")
-        draw_stylized_character(fd, 535, floor_y, 1.08, w_col, -1, "sit", global_t, 0.0, blink_w, "calm")
 
     else:
         gd.ellipse((270//4, 410//4, 450//4, 620//4), fill=(255, 185, 35, 145))
         z_s = 1.18 + prog * 0.12
         draw_stylized_character(gd, W/8, floor_y/4, 0.25*z_s, y_glow, 1, "explain", global_t, draw_face=False)
         fd.ellipse((280, floor_y - 10, 440, floor_y + 14), fill=(255, 205, 45, 58))
-        info = draw_stylized_character(fd, W//2, floor_y, z_s, y_col, 1, "explain", global_t, mouth_open, blink_y, "smile")
-        hx, hy = info["head"]
-        f_sym = get_font(32)
-        syms = ["?", "!", "*", "+", "?", "!"]
-        for si in range(16):
-            ph = (global_t * 0.65 + si / 16.0) % 1.0
-            sx = hx + math.sin(ph * 7.5 + si) * (30 + ph * 140)
-            sy = (hy - 40) - ph * 270
-            al = int(math.sin(ph * math.pi) * 240)
-            scol = (255, 214, 58, al) if si % 3 == 0 else ((255, 75, 95, al) if si % 3 == 1 else (70, 225, 255, al))
-            if si % 2 == 0:
-                fd.text((sx, sy), syms[si % len(syms)], font=f_sym, fill=scol)
-            else:
-                rr = 5 + (si % 4) * 2
-                fd.ellipse((sx - rr, sy - rr, sx + rr, sy + rr), fill=scol)
+        draw_stylized_character(fd, W//2, floor_y, z_s, y_col, 1, "explain", global_t, mouth_open, blink_y, "smile")
 
     glow_low = glow_low.filter(ImageFilter.GaussianBlur(radius=10))
     glow_hi = glow_low.resize((W, H), Image.BILINEAR)
@@ -1106,12 +1128,6 @@ def render_scene_frame(bg_img, scene_type, local_t, scene_dur, mouth_open, globa
         k = 1.0 - (local_t / 0.22)
         flash = Image.new("RGBA", (W, H), (255, 235, 170, int(k * 75)))
         comp = Image.alpha_composite(comp, flash)
-        sx = int(math.sin(local_t * 90.0) * 8 * k)
-        sy = int(math.cos(local_t * 75.0) * 6 * k)
-        if sx != 0 or sy != 0:
-            shifted = Image.new("RGBA", (W, H), (4, 5, 10, 255))
-            shifted.paste(comp, (sx, sy))
-            comp = shifted
 
     if local_t < 0.16:
         a = int((1.0 - local_t / 0.16) * 220)
@@ -1185,14 +1201,14 @@ def draw_progress_bar(img, progress):
     d.rectangle((0, H - 10, bw, H), fill=(255, 208, 52, 245))
 
 def render_animated_short(script_obj, visual_style, voice_style, watermark):
-    scenes = script_obj["scenes"][:7]
+    scenes = script_obj["scenes"][:8]
     scene_auds, impact_flags = [], []
     log(f"=== STEP 2: SYNTHESIZING DEEP STUDIO HINDI VOICE + BGM ({len(scenes)} scenes) ===")
     for i, sc in enumerate(scenes, 1):
         aud_p = os.path.join(WORK_DIR, f"voice_{i}.wav")
         final_aud = synth_voice_scene(sc.get("narration_hindi", ""), voice_style, aud_p, scene_idx=i)
         scene_auds.append(final_aud)
-        impact_flags.append(bool(sc.get("impact_sfx", i in (1, 4, len(scenes)))))
+        impact_flags.append(bool(sc.get("impact_sfx", i in (1, 5, len(scenes)))))
 
     mix_wav = os.path.join(WORK_DIR, "master_audio.wav")
     timings, total_dur, lip_env = build_cinematic_audio(scene_auds, impact_flags, mix_wav)
@@ -1214,10 +1230,10 @@ def render_animated_short(script_obj, visual_style, voice_style, watermark):
     scene_types, badges = [], []
     for idx, sc in enumerate(scenes):
         st = str(sc.get("scene_type", "")).strip().lower()
-        if st not in SCENE_TYPES:
-            st = SCENE_TYPES[idx % len(SCENE_TYPES)]
+        if st not in ALL_SCENE_TYPES:
+            st = ENG_SCENE_TYPES[idx % len(ENG_SCENE_TYPES)]
         if st in scene_types:
-            for cand in SCENE_TYPES:
+            for cand in ENG_SCENE_TYPES + PSYCH_SCENE_TYPES:
                 if cand not in scene_types:
                     st = cand
                     break
@@ -1362,11 +1378,11 @@ def upload_to_youtube(mp4_path, yt_title, ig_caption, hashtags, privacy="public"
     token = get_youtube_access_token()
     if not token:
         return False
-    clean_t = (yt_title or "Psychology Trick 🧠").strip()
+    clean_t = (yt_title or "Engineering Mystery ⚙️").strip()
     title = f"{clean_t[:88].strip()} #shorts" if "#shorts" not in clean_t.lower() else clean_t[:98]
     tags_line = hashtags if "#shorts" in hashtags.lower() else f"#shorts {hashtags}"
     desc = f"{ig_caption.strip()}\n\n{tags_line}".strip()
-    tag_list = [t.lstrip("#") for t in tags_line.split() if t.startswith("#")][:10] or ["shorts", "psychology", "facts"]
+    tag_list = [t.lstrip("#") for t in tags_line.split() if t.startswith("#")][:10] or ["shorts", "engineering", "science"]
 
     status_obj = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
     sched_note = privacy
@@ -1376,7 +1392,7 @@ def upload_to_youtube(mp4_path, yt_title, ig_caption, hashtags, privacy="public"
             status_obj["publishAt"] = publish_at_ist.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             sched_note = f"scheduled {publish_at_ist.strftime('%d %b %I:%M %p IST')}"
 
-    meta = {"snippet": {"title": title, "description": desc, "tags": tag_list, "categoryId": "27"}, "status": status_obj}
+    meta = {"snippet": {"title": title, "description": desc, "tags": tag_list, "categoryId": "28"}, "status": status_obj}
     fsize = os.path.getsize(mp4_path)
     init_r = requests.post(
         "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
@@ -1505,9 +1521,9 @@ def handle_auto_upload(mp4_path, script_obj, mode, upload_time_mode):
     want_yt = mode in ("youtube_public", "youtube_unlisted", "both_public", "both_yt_unlisted")
     want_ig = mode in ("instagram", "both_public", "both_yt_unlisted")
     yt_priv = "unlisted" if "unlisted" in mode else "public"
-    yt_t = script_obj.get("yt_title", "Psychology Trick 🧠 #shorts")
+    yt_t = script_obj.get("yt_title", "Engineering Mystery ⚙️ #shorts")
     ig_c = script_obj.get("ig_caption", yt_t)
-    tags = script_obj.get("hashtags", "#shorts #psychology #mindfacts #viral")
+    tags = script_obj.get("hashtags", "#shorts #engineering #science #hindifacts")
 
     if want_yt and not want_ig and yt_priv == "public" and target_ist is not None:
         if (target_ist - datetime.datetime.now(IST)).total_seconds() >= 1140:
@@ -1523,7 +1539,7 @@ def handle_auto_upload(mp4_path, script_obj, mode, upload_time_mode):
 
 def main():
     is_sched = (os.environ.get("GITHUB_EVENT_NAME", "").strip() == "schedule")
-    niche = (os.environ.get("NICHE", "") or "dark_psychology_hindi").strip().lower()
+    niche = (os.environ.get("NICHE", "") or "viral_engineering_hindi").strip().lower()
     visual_style = (os.environ.get("VISUAL_STYLE", "") or "stickman_glow_animation").strip().lower()
     custom_topic = os.environ.get("CUSTOM_TOPIC", "").strip()
     voice_style = (os.environ.get("VOICE_STYLE", "") or "male_deep_viral").strip().lower()
