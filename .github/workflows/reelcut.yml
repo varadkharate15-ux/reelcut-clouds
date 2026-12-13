@@ -1,4 +1,4 @@
-name: AI Animated Shorts Auto-Pilot
+name: AI Documentary Shorts Auto-Pilot
 
 on:
   schedule:
@@ -23,12 +23,19 @@ on:
           - 'human_mind_facts_hindi'
           - 'scary_mysteries_hindi'
       visual_style:
-        description: 'Animation Style'
+        description: 'Visual Mode'
         type: choice
-        default: 'stickman_glow_animation'
+        default: 'realistic_veo_documentary'
         options:
-          - 'stickman_glow_animation'
-          - 'stickman_tbt_cinema'
+          - 'realistic_veo_documentary'
+      duration_sec:
+        description: 'Video Length (Seconds)'
+        type: choice
+        default: '120'
+        options:
+          - '120'
+          - '90'
+          - '60'
       custom_topic:
         description: 'Custom Topic (Optional - leave blank for Auto AI)'
         type: string
@@ -97,6 +104,7 @@ jobs:
       - name: Generate & Auto-Upload Reel
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
@@ -105,7 +113,8 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
           NICHE: ${{ inputs.niche || 'viral_engineering_hindi' }}
-          VISUAL_STYLE: ${{ inputs.visual_style || 'stickman_glow_animation' }}
+          VISUAL_STYLE: ${{ inputs.visual_style || 'realistic_veo_documentary' }}
+          DURATION_SEC: ${{ inputs.duration_sec || '120' }}
           CUSTOM_TOPIC: ${{ inputs.custom_topic || '' }}
           VOICE_STYLE: ${{ inputs.voice_style || 'male_deep_viral' }}
           WATERMARK: ${{ inputs.watermark || '@machinecode.hq' }}
@@ -119,9 +128,9 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add posted_history.json || true
           if ! git diff --cached --quiet; then
-            git pull --rebase origin main || true
             git commit -m "chore: update posted_history"
-            git push
+            git pull --rebase origin main || git rebase --abort || true
+            git push || true
           fi
 
       - name: Upload Video Backup ZIP
