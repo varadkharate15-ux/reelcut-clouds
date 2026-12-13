@@ -2,63 +2,63 @@ name: AI Animated Shorts Auto-Pilot
 
 on:
   schedule:
-    # Roj 7:48 PM IST (14:18 UTC) la auto-run hoil -> 8:02 PM IST Prime Viral Peak la upload!
-    - cron: '18 14 * * *'
+    # 1. Morning Peak (8:48 AM IST run -> 9:02 AM IST upload)
+    - cron: '18 3 * * *'
+    # 2. Lunch Peak (12:48 PM IST run -> 1:02 PM IST upload)
+    - cron: '18 7 * * *'
+    # 3. Evening Peak (5:48 PM IST run -> 6:02 PM IST upload)
+    - cron: '18 12 * * *'
+    # 4. Night Peak (9:18 PM IST run -> 9:32 PM IST upload)
+    - cron: '48 15 * * *'
+
   workflow_dispatch:
     inputs:
       niche:
-        description: 'Viral Niche (1 Channel sathi 1 ch niche fixed theva)'
-        required: true
-        default: 'dark_psychology_hindi'
+        description: 'Topic Niche'
         type: choice
+        default: 'dark_psychology_hindi'
         options:
           - 'dark_psychology_hindi'
           - 'human_mind_facts_hindi'
           - 'scary_mysteries_hindi'
           - 'desi_motivation_hindi'
       visual_style:
-        description: '2D Animation Style (Real 24fps Character Animation — Zero Blurry Backgrounds!)'
-        required: true
-        default: 'stickman_glow_animation'
+        description: 'Animation Style'
         type: choice
+        default: 'stickman_glow_animation'
         options:
           - 'stickman_glow_animation'
           - 'stickman_tbt_cinema'
       custom_topic:
-        description: 'Optional Topic (Rikama thevla tar Gemini roj navin viral topic auto-pick karel)'
-        required: false
-        default: ''
+        description: 'Custom Topic (Optional - leave blank for Auto AI)'
         type: string
+        default: ''
       voice_style:
-        description: 'AI Hindi Voiceover Style'
-        required: true
-        default: 'male_deep_viral'
+        description: 'Voice Style'
         type: choice
+        default: 'male_deep_viral'
         options:
           - 'male_deep_viral'
-          - 'female_crisp_viral'
+          - 'female_viral'
       watermark:
-        description: 'Optional Channel Watermark (e.g. TBT or @MindHackHindi)'
-        required: false
-        default: ''
+        description: 'Handle Watermark'
         type: string
+        default: '@silentmind.hq'
       auto_upload:
-        description: 'Auto Upload Platform (Instagram Reels + YouTube Shorts | off = Fakta ZIP)'
-        required: true
-        default: 'both_public'
+        description: 'Auto Upload Mode'
         type: choice
+        default: 'both_public'
         options:
           - 'both_public'
-          - 'instagram'
-          - 'youtube_public'
           - 'both_yt_unlisted'
+          - 'youtube_public'
           - 'youtube_unlisted'
+          - 'instagram'
           - 'off'
       upload_time:
-        description: 'Upload Timing (immediate = Test Now | auto_viral_ist = Best IST Peak)'
-        required: true
-        default: 'immediate'
+        description: 'Upload Timing (IST)'
         type: choice
+        default: 'immediate'
         options:
           - 'immediate'
           - 'auto_viral_ist'
@@ -72,53 +72,63 @@ permissions:
   contents: write
 
 jobs:
-  generate_and_upload:
+  build_and_upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
+
     steps:
-      - name: Checkout repo
+      - name: Checkout Repo
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg, Fonts & Tools
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg & Fonts
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation fonts-lohit-deva
-          pip install -q -U pillow requests edge-tts gTTS
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
 
-      - name: Render 24fps Animated Viral Short & Auto-Upload
+      - name: Install Python Packages
+        run: |
+          pip install --quiet --upgrade pip requests pillow edge-tts gTTS
+
+      - name: Generate & Auto-Upload Reel
         env:
-          PYTHONUNBUFFERED: "1"
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          NICHE: ${{ inputs.niche }}
-          VISUAL_STYLE: ${{ inputs.visual_style }}
-          CUSTOM_TOPIC: ${{ inputs.custom_topic }}
-          VOICE_STYLE: ${{ inputs.voice_style }}
-          WATERMARK: ${{ inputs.watermark }}
-          AUTO_UPLOAD: ${{ inputs.auto_upload }}
-          UPLOAD_TIME: ${{ inputs.upload_time }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
-        run: python3 -u render.py
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          NICHE: ${{ inputs.niche || 'dark_psychology_hindi' }}
+          VISUAL_STYLE: ${{ inputs.visual_style || 'stickman_glow_animation' }}
+          CUSTOM_TOPIC: ${{ inputs.custom_topic || '' }}
+          VOICE_STYLE: ${{ inputs.voice_style || 'male_deep_viral' }}
+          WATERMARK: ${{ inputs.watermark || '@silentmind.hq' }}
+          AUTO_UPLOAD: ${{ inputs.auto_upload || 'both_public' }}
+          UPLOAD_TIME: ${{ inputs.upload_time || 'auto_viral_ist' }}
+        run: python render.py
 
-      - name: Save Topic History (Zero Repeat Topics)
-        if: always()
+      - name: Save Topic History
         run: |
-          if [ -f posted_history.json ]; then
-            git config user.name "AI Animated Auto-Pilot"
-            git config user.email "autopilot@users.noreply.github.com"
-            git add posted_history.json
-            git diff --staged --quiet || (git commit -m "Auto-Pilot: saved topic history" && git push)
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add posted_history.json || true
+          if ! git diff --cached --quiet; then
+            git pull --rebase origin main || true
+            git commit -m "chore: update posted_history"
+            git push
           fi
 
-      - name: Upload Finished Animated Reel ZIP
-        if: always()
+      - name: Upload Video Backup ZIP
         uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: ai-animated-reel
+          name: reel-output-${{ github.run_number }}
           path: exports/*.mp4
+          if-no-files-found: ignore
           retention-days: 5
-          if-no-files-found: warn
