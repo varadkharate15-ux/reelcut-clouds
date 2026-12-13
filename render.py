@@ -1,6 +1,6 @@
-import os, sys, re, json, math, time, random, datetime, wave, array, base64, asyncio, subprocess, urllib.request, urllib.error
+import os, sys, re, json, math, time, random, datetime, wave, array, base64, asyncio, subprocess, io, urllib.request, urllib.error, urllib.parse
 import requests
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageOps
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(line_buffering=True)
@@ -23,37 +23,7 @@ VIRAL_SLOTS_IST = [
     (21, 32, "Dinner & Night Binge Peak (9:32 PM IST)"),
 ]
 
-ENG_SCENE_TYPES = [
-    "bullet_train_track",
-    "jet_engine_turbine",
-    "submarine_deep_sea",
-    "high_voltage_grid",
-    "mega_dam_hydro",
-    "airplane_wing_sky",
-    "blueprint_cutaway",
-    "rocket_launch_thrust",
-    "bridge_suspension_load",
-    "reactor_core_energy",
-    "tunnel_boring_shield",
-    "clock_tension",
-]
-
-PSYCH_SCENE_TYPES = [
-    "hook_spotlight",
-    "street_rain_talk",
-    "eye_contact_lock",
-    "mask_reveal",
-    "mind_spark_neural",
-    "chess_mastermind",
-    "puppet_strings",
-    "clock_tension",
-    "crowd_spotlight",
-    "walk_away_echo",
-    "deep_talk_orbs",
-    "brain_storm_finale",
-]
-
-ALL_SCENE_TYPES = list(dict.fromkeys(ENG_SCENE_TYPES + PSYCH_SCENE_TYPES))
+CAMERA_MOVES = ("zoom_in", "pan_right", "zoom_out", "pan_left", "tilt_up")
 
 NICHE_PROFILES = {
     "viral_engineering_hindi": {
@@ -84,9 +54,20 @@ NICHE_PROFILES = {
 
 _CACHED_TEXT_MODELS = None
 _CACHED_TTS_MODELS = None
+_CACHED_VEO_MODELS = None
+_CACHED_IMAGE_MODELS = None
+_CACHED_IMAGEN_MODELS = None
 _GEMINI_TTS_DEAD = False
+_VEO_DEAD = False
+_VEO_CLIPS_GENERATED = 0
+_GEMINI_IMG_FAILS = 0
 _YT_ACCESS_TOKEN = None
 _FONT_CACHE = {}
+_USED_MEDIA_URLS = set()
+
+UA_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36"
+}
 
 def log(msg):
     print(msg, flush=True)
@@ -124,10 +105,10 @@ def get_font(size, serif=False):
     _FONT_CACHE[key] = f
     return f
 
-# ================= STEP 1: GEMINI VIRAL DIRECTOR & 2-MINUTE 8-BEAT SCRIPTWRITER =================
+# ================= STEP 1: GOOGLE AI MODEL DISCOVERY (TEXT + TTS + VEO + IMAGE) =================
 
 def discover_gemini_models(api_key):
-    global _CACHED_TEXT_MODELS, _CACHED_TTS_MODELS
+    global _CACHED_TEXT_MODELS, _CACHED_TTS_MODELS, _CACHED_VEO_MODELS, _CACHED_IMAGE_MODELS, _CACHED_IMAGEN_MODELS
     if _CACHED_TEXT_MODELS is not None:
         return _CACHED_TEXT_MODELS
 
@@ -138,7 +119,7 @@ def discover_gemini_models(api_key):
         "gemini-3.0-flash-lite",
         "gemini-3.0-flash",
     ]
-    lite_found, normal_found, tts_found = [], [], []
+    lite_found, normal_found, tts_found, veo_fast, veo_std, img_found, imagen_found = [], [], [], [], [], [], []
     try:
         req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}")
         with urllib.request.urlopen(req, timeout=20) as resp:
@@ -147,7 +128,16 @@ def discover_gemini_models(api_key):
             name = m.get("name", "").replace("models/", "")
             methods = m.get("supportedGenerationMethods", [])
             nl = name.lower()
+            if "veo" in nl and "predictLongRunning" in methods:
+                (veo_fast if "fast" in nl else veo_std).append(name)
+                continue
+            if "imagen" in nl and "predict" in methods:
+                imagen_found.append(name)
+                continue
             if "generateContent" not in methods:
+                continue
+            if "image" in nl:
+                img_found.append(name)
                 continue
             if "tts" in nl and "pro" not in nl:
                 tts_found.append(name)
@@ -160,6 +150,10 @@ def discover_gemini_models(api_key):
         lite_found.sort(reverse=True)
         normal_found.sort(reverse=True)
         tts_found.sort(reverse=True)
+        veo_fast.sort(reverse=True)
+        veo_std.sort(reverse=True)
+        img_found.sort(reverse=True)
+        imagen_found.sort(reverse=True)
     except Exception as e:
         log(f"Model discovery note: {e}")
 
@@ -169,9 +163,17 @@ def discover_gemini_models(api_key):
             ordered.append(m)
     _CACHED_TEXT_MODELS = ordered[:8]
     _CACHED_TTS_MODELS = tts_found[:3]
-    log(f"Gemini Script Models Queue: {_CACHED_TEXT_MODELS}")
+    _CACHED_VEO_MODELS = (veo_fast + veo_std)[:4]
+    _CACHED_IMAGE_MODELS = img_found[:4]
+    _CACHED_IMAGEN_MODELS = imagen_found[:3]
+
+    log(f"Gemini Script Models: {_CACHED_TEXT_MODELS}")
     if _CACHED_TTS_MODELS:
-        log(f"Gemini Native TTS Models Found: {_CACHED_TTS_MODELS}")
+        log(f"Gemini TTS Models: {_CACHED_TTS_MODELS}")
+    if _CACHED_VEO_MODELS:
+        log(f"Google AI Veo Video Models Found: {_CACHED_VEO_MODELS}")
+    if _CACHED_IMAGE_MODELS or _CACHED_IMAGEN_MODELS:
+        log(f"Google AI Image Models Found: {_CACHED_IMAGE_MODELS + _CACHED_IMAGEN_MODELS}")
     return _CACHED_TEXT_MODELS
 
 def generate_viral_script(niche_key, custom_topic, past_topics, target_sec=120):
@@ -183,9 +185,9 @@ def generate_viral_script(niche_key, custom_topic, past_topics, target_sec=120):
     avoid_list = ", ".join(past_topics[-25:]) if past_topics else "None"
     is_eng = (niche_key == "viral_engineering_hindi")
 
-    num_scenes = max(8, min(14, int(round(target_sec / 10.0))))
-    total_words_min = int(target_sec * 3.45)
-    total_words_max = int(target_sec * 3.70)
+    num_scenes = max(8, min(12, int(round(target_sec / 12.0))))
+    total_words_min = int(target_sec * 2.65)
+    total_words_max = int(target_sec * 2.95)
     words_per_scene = max(24, int(round((total_words_min + total_words_max) / (2.0 * num_scenes))))
 
     if is_eng:
@@ -195,72 +197,66 @@ def generate_viral_script(niche_key, custom_topic, past_topics, target_sec=120):
             "deep-sea submarine pressure, 5,000-ton freight train coupling, or mega dam gates) where common sense says "
             "it should melt, explode, sink, or snap—yet real engineering saves it!"
         )
-        scene_guide = """Choose a DIFFERENT cinematic "scene_type" for EVERY scene (never repeat!) strictly from these 12 engineering visuals:
-   - "bullet_train_track": High-speed aerodynamic train racing on glowing steel tracks with 25,000V overhead wire sparks.
-   - "jet_engine_turbine": Glowing 2,000°C jet engine turbine fan blades spinning with high-pressure airflow streams.
-   - "submarine_deep_sea": Deep-sea submarine descending under crushing ocean pressure waves & glowing sonar rings.
-   - "high_voltage_grid": Towering 4,00,000V power transmission tower with crackling electric arcs & transformer coils.
-   - "mega_dam_hydro": Giant concrete dam holding back surging water pressure with spinning golden hydro-turbine.
-   - "airplane_wing_sky": Commercial jet flying at 35,000 ft through storm clouds with lightning & wing lift vectors.
-   - "blueprint_cutaway": Precision mechanical gears, pistons & glowing golden engineering schematic blueprint.
-   - "rocket_launch_thrust": Heavy space/missile booster engine igniting with supersonic shock diamonds & thrust vectoring.
-   - "bridge_suspension_load": Mega suspension bridge cables handling extreme wind & heavy freight load tension.
-   - "reactor_core_energy": High-energy nuclear/thermal reactor core with cooling rods & glowing heat-exchanger loops.
-   - "tunnel_boring_shield": Giant underground tunnel boring cutterhead carving rock against water & earth pressure.
-   - "clock_tension": Giant ticking neon clock + live pulsing pressure wave for critical failure/twist moments."""
         arch_rules = f"""STRICT 2-MINUTE ({target_sec} SECONDS) 8-BEAT VIRAL ENGINEERING STORYTELLING RULES:
-1. Write EXACTLY {num_scenes} fast, gripping scenes so the total spoken narration is **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!). Do NOT write short 1-line scenes—every scene must have 2-3 punchy, suspense-packed spoken sentences!
+1. Write EXACTLY {num_scenes} fast, gripping scenes so the total spoken narration is **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!). Every scene must have 2 punchy, suspense-packed spoken sentences!
 2. Scene 1 (BEAT 1 - Extreme Paradox Hook): Start immediately with `"सोचो यार..."` or `"क्या आपने कभी गौर किया है यार..."` + concrete extreme numbers + `"सीधा साइंस तो यही कहेगा कि..."` + impossible question.
-3. Scenes 2-3 (BEAT 2 - Myth Buster & Failure Chain): Destroy two wrong guesses (`"बहुत से लोग सोचते हैं कि... पर यकीन मानो..."` with exact step-by-step disaster in seconds/minutes like `"5 सेकंड में जलकर राख हो जाएगा"`).
-4. Scenes 4-5 (BEAT 3 & 4 - Real Villain + Secret Weapon): Name the real physics danger (`"यहां का असली विलेन है..."`) and dramatically reveal the 100% authentic real-world engineering system/part!
-5. Scenes 6-8 (BEAT 5 - Desi Everyday Analogy + Step-by-Step Mechanism): Explain how it works using a relatable Indian everyday object (`"यह सिस्टम आखिर काम कैसे करता है जानते हो? ठीक जैसे..."` e.g., pressure cooker whistle, bicycle tube, boiling milk, umbrella in rain -> `"ठीक इसी तरह..."`), walking through the exact mechanical steps in detail.
-6. Scenes 9-10 (BEAT 6 - Secondary "Maut Ka Twist"): Drop a deadlier what-if edge case (`"लेकिन यहीं पर छुपा है सबसे खतरनाक मौत का ट्विस्ट... मान लो अगर..."`) with high-stakes tension.
-7. Scene 11 (BEAT 7 - Backup Failsafe): Reveal the real secondary safety mechanism with crisp numbers (`"1 मिलीसेकंड में"`, `"बिना बिजली के अपने वजन से"`).
-8. Scene 12 (BEAT 8 - Awe-Inspiring Payoff & CTA): Tie both engineering marvels together in 1 punchy line + `"ऐसी ही रोमांचक इंजीनियरिंग जानने के लिए सब्सक्राइब ज़रूर करें!"`.
-9. SUSPENSE ENGINE: Keep open loops between scenes, never go >25 words without a question, hard number, sensory failure picture, or `"मान लो अगर..."`. Use natural conversational Hindi with familiar English technical terms written cleanly in Devanagari (`प्रेशर`, `सेंसर`, `इंजन`, `वोल्टेज`, `ब्रेक`, `टर्बाइन`) — NEVER archaic Sanskritized Hindi (`अभियांत्रिकी`, `उपकरण`, `अत्यधिक`)."""
+3. Scene 2 (BEAT 2 - Myth Buster & Failure Chain): Destroy the obvious wrong guess (`"बहुत से लोग सोचते हैं कि... पर यकीन मानो..."` with exact step-by-step disaster in seconds/minutes).
+4. Scenes 3-4 (BEAT 3 & 4 - Real Villain + Secret Weapon): Name the real physics danger (`"यहां का असली विलेन है..."`) and dramatically reveal the 100% authentic real-world engineering system/part!
+5. Scenes 5-7 (BEAT 5 - Desi Everyday Analogy + Step-by-Step Mechanism): Explain how it works using a relatable Indian everyday object (`"यह सिस्टम आखिर काम कैसे करता है जानते हो? ठीक जैसे..."` -> `"ठीक इसी तरह..."`), walking through the exact mechanical steps clearly.
+6. Scene 8 (BEAT 6 - Secondary "Maut Ka Twist"): Drop a deadlier what-if edge case (`"लेकिन यहीं पर छुपा है सबसे खतरनाक मौत का ट्विस्ट... मान लो अगर..."`) with high-stakes tension.
+7. Scene 9 (BEAT 7 - Backup Failsafe): Reveal the real secondary safety mechanism with crisp numbers (`"1 मिलीसेकंड में"`, `"बिना बिजली के अपने वजन से"`).
+8. Scene 10 (BEAT 8 - Awe-Inspiring Payoff & CTA): Tie both engineering marvels together in 1 punchy line + `"ऐसी ही रोमांचक इंजीनियरिंग जानने के लिए सब्सक्राइब ज़रूर करें!"`.
+9. Use natural conversational Hindi with familiar English technical terms written cleanly in Devanagari (`प्रेशर`, `सेंसर`, `इंजन`, `वोल्टेज`, `ब्रेक`, `टर्बाइन`) — NEVER archaic Sanskritized Hindi."""
+        visual_rules = """REAL-FOOTAGE VIDEO & DOCUMENTARY SHOT RULES (FOR GOOGLE AI VEO & PHOTOREALISTIC IMAGES):
+For EVERY scene, provide TWO distinct live-action documentary motion shots ("shot_1_prompt" and "shot_2_prompt"):
+- Describe real continuous physical action and camera movement (e.g., slow tracking shot along a speeding wet Indian electric locomotive roof, raindrops splashing off ceramic insulators, jet turbine fan blades spinning fast with heat shimmer, engineer in yellow hard hat and reflective vest inspecting steel valves).
+- ALWAYS specify vertical 9:16 real documentary 35mm footage, natural daylight/overcast lighting, ultra-sharp realism, NO text, NO labels, NO watermarks, NO cartoon or stickman style.
+- Also provide "stock_query_1" and "stock_query_2": concise 2-4 word real-world search terms as fallback."""
         example_json = """{
   "topic_slug": "Train 25000V Wire Rain Mystery",
-  "top_title": "25,000V TRAIN WIRE",
   "yt_title": "तेज़ बारिश में 25,000V तार से Train में करंट क्यों नहीं फैलता? ⚡ #shorts",
   "ig_caption": "सीधा साइंस तो यही कहेगा कि बारिश में पूरी Train को करंट लग जाना चाहिए! पर इंजीनियरों ने क्या कमाल किया है? 👇",
   "hashtags": "#shorts #engineering #indianrailways #science #hindifacts",
   "scenes": [
     {
-      "scene_type": "bullet_train_track",
-      "badge_text": "25,000 VOLTS",
-      "impact_sfx": true,
-      "narration_hindi": "सोचो यार, मूसलाधार बारिश हो रही है और ट्रेन की छत पर लगा पैंटोग्राफ सीधे 25,000 वोल्ट के खुले तार को छू रहा है। सीधा साइंस तो यही कहेगा कि पानी से करंट फैलकर पूरी ट्रेन को राख बना देगा, फिर भी अंदर बैठे हज़ारों यात्री सुरक्षित कैसे रहते हैं?",
-      "subtitle_hinglish": "Tez baarish me 25,000V khule taar se Train me current kyun nahi failta?"
+      "narration_hindi": "सोचो यार, मूसलाधार बारिश हो रही है और एक लोहे की ट्रेन के ठीक सिर के ऊपर 25,000 वोल्ट का खुला तार छू रहा है। सीधा साइंस तो यही कहेगा कि पानी से करंट फैलकर पूरी ट्रेन को राख बना देगा, पर अंदर बैठे यात्रियों को झटका लगता क्यों नहीं?",
+      "subtitle_hinglish": "Tez baarish me 25,000V khule taar se Train me current kyun nahi lagta?",
+      "shot_1_prompt": "Vertical 9:16 real documentary video footage, smooth tracking shot alongside a wet blue Indian Railways electric locomotive roof in heavy monsoon rain, metallic diamond pantograph gliding along the 25,000V overhead copper wire with faint blue sparks, Indian engineer in yellow hard hat and neon safety vest observing from maintenance platform, realistic 35mm DSLR footage, natural overcast daylight, no text",
+      "shot_2_prompt": "Vertical 9:16 extreme macro documentary video shot of heavy monsoon rainwater droplets falling off a ribbed brown porcelain high-voltage insulator on a railway roof, droplets breaking apart mid-air without forming a continuous stream, blurred green trees behind, sharp realistic 35mm lens, no text",
+      "stock_query_1": "Indian Railways electric locomotive pantograph",
+      "stock_query_2": "ceramic insulator high voltage railway",
+      "impact_sfx": true
     }
   ]
 }"""
     else:
         topic_rule = f'Use this exact topic: "{custom_topic}"' if custom_topic else f"Invent 1 FRESH, ultra-viral, curiosity-packed topic in this niche: {prof['prompt_focus']}"
-        scene_guide = """Choose a DIFFERENT cinematic "scene_type" for EVERY scene (never repeat!) strictly from:
-   - "hook_spotlight", "street_rain_talk", "eye_contact_lock", "mask_reveal", "mind_spark_neural", "chess_mastermind", "puppet_strings", "clock_tension", "crowd_spotlight", "walk_away_echo", "deep_talk_orbs", "brain_storm_finale"."""
         arch_rules = f"""STRICT 2-MINUTE ({target_sec} SECONDS) VIRAL STORYBOARD RULES:
 1. Write EXACTLY {num_scenes} fast, gripping scenes totaling **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!).
-2. Scene 1: MASSIVE PATTERN-INTERRUPT HOOK (zero intro! Start with an irresistible psychological secret or shocking question).
-3. Middle Scenes: Deep, layered real-life examples, psychological breakdowns, and step-by-step mind tricks in natural spoken Hinglish/Hindi.
-4. Final Scene: Jaw-dropping twist + crisp save/comment/subscribe CTA."""
+2. Scene 1: MASSIVE PATTERN-INTERRUPT HOOK.
+3. Middle Scenes: Deep real-life examples and psychological breakdowns in natural spoken Hindi.
+4. Final Scene: Jaw-dropping twist + crisp subscribe CTA."""
+        visual_rules = """REALISTIC CINEMATIC VIDEO SHOT RULES (NO CARTOONS):
+For EVERY scene, provide "shot_1_prompt" and "shot_2_prompt" describing realistic 9:16 live-action cinematic video shots (real people, subtle motion, dramatic lighting, shallow depth of field, 35mm camera, no text) plus "stock_query_1" and "stock_query_2"."""
         example_json = """{
   "topic_slug": "Spot Fake Friends In 5 Seconds",
-  "top_title": "FAKE FRIENDS",
   "yt_title": "Nakli dost ko 5 second me aise pehchano 😱 #shorts",
   "ig_caption": "99% log is ek chhoti si aadat ko ignore kar dete hain! 👇",
   "hashtags": "#shorts #psychology #darkpsychology #mindfacts #reels",
   "scenes": [
     {
-      "scene_type": "mask_reveal",
-      "badge_text": "99% MISS THIS",
-      "impact_sfx": true,
       "narration_hindi": "अगर कोई तुम्हारे सामने हमेशा मीठा बनता है, तो उसका असली चेहरा पाँच सेकंड में कैसे पकड़ना है आज ध्यान से समझो।",
-      "subtitle_hinglish": "Agar koi samne hamesha meetha banta hai toh asli chehra 5 second me dekho"
+      "subtitle_hinglish": "Agar koi samne hamesha meetha banta hai toh asli chehra 5 second me dekho",
+      "shot_1_prompt": "Vertical 9:16 cinematic live-action video shot, slow push-in on a young Indian man in a dimly lit cafe watching someone across the table with sharp observant eyes, warm ambient bokeh, realistic 35mm footage, no text",
+      "shot_2_prompt": "Vertical 9:16 realistic close-up video shot of subtle tense eye contact and a fading fake smile under rainy cafe window light, cinematic color grading, realistic 35mm lens, no text",
+      "stock_query_1": "man thinking night cafe moody",
+      "stock_query_2": "eyes close up dramatic lighting",
+      "impact_sfx": true
     }
   ]
 }"""
 
-    prompt = f"""You are India's #1 faceless animated Shorts & Reels director (2M+ views per reel, 98% retention).
+    prompt = f"""You are India's #1 faceless documentary Shorts & Reels director (2M+ views per reel, 98% retention).
 Niche: {prof['label']}
 Tone: {prof['tone']}
 {topic_rule}
@@ -268,23 +264,20 @@ NEVER repeat these past topics: [{avoid_list}].
 
 {arch_rules}
 
-{scene_guide}
-- For each scene include:
-  - "badge_text": Short 2-3 word ALL-CAPS neon pill tag (e.g. "25,000 VOLTS", "MAUT KA TWIST", "REAL SCIENCE", "FAILSAFE").
-  - "impact_sfx": true on the 3-4 most dramatic scenes (Scene 1 hook + mid twist + finale), false otherwise.
-- Also return:
-  - "topic_slug": Short unique English topic name (3-6 words).
-  - "top_title": Ultra-punchy 2-3 word ALL-CAPS title (e.g. "25,000V TRAIN", "JET TURBINE", "DEEP SUBMARINE").
-  - "yt_title": Scroll-stopping Hindi/Hinglish YouTube Shorts title (42-68 chars) + 1 emoji + #shorts.
-  - "ig_caption": 2-line engaging Hinglish caption with a comment-bait question.
-  - "hashtags": 5 focused hashtags starting with {prof['tags']}.
+{visual_rules}
+
+Also return:
+- "topic_slug": Short unique English topic name (3-6 words).
+- "yt_title": Scroll-stopping Hindi/Hinglish YouTube Shorts title (42-68 chars) + 1 emoji + #shorts.
+- "ig_caption": 2-line engaging Hinglish caption with a comment-bait question.
+- "hashtags": 5 focused hashtags starting with {prof['tags']}.
 
 Return ONLY valid JSON matching this schema:
 {example_json}"""
 
     payload = json.dumps({
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.88, "responseMimeType": "application/json"},
+        "generationConfig": {"temperature": 0.85, "responseMimeType": "application/json"},
     }).encode("utf-8")
 
     for model_name in discover_gemini_models(api_key):
@@ -299,7 +292,7 @@ Return ONLY valid JSON matching this schema:
                     obj = json.loads(m.group(0))
                     if isinstance(obj.get("scenes"), list) and len(obj["scenes"]) >= 6:
                         w_cnt = sum(len(str(s.get("narration_hindi", "")).split()) for s in obj["scenes"])
-                        log(f"=== STEP 1: 2-MIN STORYBOARD ({model_name}) -> {obj.get('topic_slug')} ({len(obj['scenes'])} scenes, ~{w_cnt} words) ===")
+                        log(f"=== STEP 1: DOCUMENTARY STORYBOARD ({model_name}) -> {obj.get('topic_slug')} ({len(obj['scenes'])} scenes, ~{w_cnt} words) ===")
                         return obj
         except urllib.error.HTTPError as e:
             log(f"Gemini script ({model_name}) HTTP {e.code}: {e.read().decode('utf-8', errors='ignore')[:180]}")
@@ -333,7 +326,6 @@ def try_elevenlabs_tts(text_hindi, voice_style, out_path):
         if r.status_code == 200 and len(r.content) > 1500:
             open(out_path, "wb").write(r.content)
             return True
-        log(f"  -> ElevenLabs note ({r.status_code}): {r.text[:120]}")
     except Exception as e:
         log(f"  -> ElevenLabs note: {e}")
     return False
@@ -522,8 +514,8 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
     for idx, (t0, _, _) in enumerate(timings):
         start_i = int(t0 * sr)
         if idx > 0:
-            w_len = int(0.28 * sr)
-            w_start = max(0, start_i - int(0.14 * sr))
+            w_len = int(0.24 * sr)
+            w_start = max(0, start_i - int(0.12 * sr))
             lp = 0.0
             for k in range(w_len):
                 pos = w_start + k
@@ -531,21 +523,21 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
                     break
                 u = k / w_len
                 env = math.sin(u * math.pi) ** 1.5
-                alpha = 0.04 + 0.24 * env
+                alpha = 0.04 + 0.22 * env
                 lp = lp + alpha * (rng.uniform(-1.0, 1.0) - lp)
-                sfx[pos] += lp * env * 2800.0
+                sfx[pos] += lp * env * 2200.0
         if idx == 0 or (idx < len(impact_flags) and impact_flags[idx]):
-            b_len = int(0.55 * sr)
+            b_len = int(0.50 * sr)
             phase = 0.0
             for k in range(b_len):
                 pos = start_i + k
                 if pos >= total_s:
                     break
                 u = k / b_len
-                freq = 95.0 * (0.38 ** u)
+                freq = 90.0 * (0.40 ** u)
                 phase += 2.0 * math.pi * freq / sr
-                env = math.exp(-4.8 * u) * min(1.0, k / 180.0)
-                sfx[pos] += math.sin(phase) * env * 4200.0
+                env = math.exp(-5.0 * u) * min(1.0, k / 180.0)
+                sfx[pos] += math.sin(phase) * env * 3600.0
 
     custom_bgm_path = find_custom_bgm()
     bgm_pcm = None
@@ -565,13 +557,13 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
         fade_out_s = int(1.8 * sr)
         for i in range(total_s):
             fi = min(n_frames - 1, int(i / spf))
-            duck = 0.28 - 0.12 * lip_env[fi]
+            duck = 0.26 - 0.12 * lip_env[fi]
             if i > total_s - fade_out_s:
                 duck *= max(0.0, (total_s - i) / fade_out_s)
             v = full_voice[i] + bgm_pcm[i % blen] * duck + sfx[i]
             out_pcm[i] = 32000 if v > 32000 else (-32000 if v < -32000 else int(v))
     else:
-        log("  -> Using built-in Emotional Storytelling Piano/Guitar BGM (upload 'bgm.mp3' in repo for custom music!).")
+        log("  -> Using subtle Documentary Suspense Underscore (upload 'bgm.mp3' in repo for custom music!).")
         prog = [
             (220.00, 261.63, 329.63, 440.00),
             (174.61, 220.00, 261.63, 349.23),
@@ -588,14 +580,14 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
             n_idx = int(t / note_dur) % 4
             nt = t % note_dur
             n_freq = chord[n_idx]
-            pluck_env = math.exp(-5.2 * nt) * min(1.0, nt / 0.012)
-            pluck = (math.sin(two_pi * n_freq * t) * 0.72 + math.sin(two_pi * n_freq * 2.0 * t) * 0.28) * pluck_env * 2300.0
+            pluck_env = math.exp(-5.5 * nt) * min(1.0, nt / 0.012)
+            pluck = (math.sin(two_pi * n_freq * t) * 0.72 + math.sin(two_pi * n_freq * 2.0 * t) * 0.28) * pluck_env * 1700.0
             pad = (
-                math.sin(two_pi * (chord[0] * 0.5) * t) * 1150.0
-                + math.sin(two_pi * chord[1] * t) * 520.0
-                + math.sin(two_pi * chord[2] * t) * 420.0
+                math.sin(two_pi * (chord[0] * 0.5) * t) * 950.0
+                + math.sin(two_pi * chord[1] * t) * 420.0
+                + math.sin(two_pi * chord[2] * t) * 340.0
             ) * (0.65 + 0.35 * math.sin(two_pi * 0.25 * t))
-            duck = 1.0 - 0.32 * lip_env[fi]
+            duck = 1.0 - 0.35 * lip_env[fi]
             if i > total_s - fade_out_s:
                 duck *= max(0.0, (total_s - i) / fade_out_s)
             v = full_voice[i] + (pluck + pad) * duck + sfx[i]
@@ -609,602 +601,342 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
 
     return timings, total_dur, lip_env
 
-# ================= STEP 3: 24FPS CINEMATIC 2D ENGINEERING & STORY ANIMATION ENGINE =================
+# ================= STEP 3: GOOGLE AI VEO VIDEO + PHOTOREALISTIC DOCUMENTARY ENGINE =================
 
-def draw_limb(draw, p1, p2, width, color):
-    draw.line([p1, p2], fill=color, width=width)
-    r = width * 0.5
-    for px, py in (p1, p2):
-        draw.ellipse((px - r, py - r, px + r, py + r), fill=color)
+def prepare_vertical_canvas(img_rgb, target_w=900, target_h=1600):
+    img = img_rgb.convert("RGB")
+    img = ImageOps.fit(img, (target_w, target_h), method=Image.LANCZOS, centering=(0.5, 0.5))
+    img = ImageEnhance.Contrast(img).enhance(1.06)
+    img = ImageEnhance.Color(img).enhance(1.05)
+    return img
 
-def draw_gear(draw, cx, cy, r_outer, r_inner, teeth, angle, fill_col, outline_col):
-    pts = []
-    steps = teeth * 4
-    for i in range(steps):
-        ang = angle + (2.0 * math.pi * i / steps)
-        rad = r_outer if (i % 4 in (0, 1)) else r_inner
-        pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
-    draw.polygon(pts, fill=fill_col, outline=outline_col)
-    hr = r_inner * 0.42
-    draw.ellipse((cx - hr, cy - hr, cx + hr, cy + hr), fill=(8, 10, 18, 255), outline=outline_col, width=3)
+def try_google_ai_veo_video(prompt_en, out_mp4, api_key):
+    global _VEO_DEAD, _VEO_CLIPS_GENERATED
+    if _VEO_DEAD or not api_key or not _CACHED_VEO_MODELS:
+        return None
+    try:
+        max_clips = int(os.environ.get("MAX_VEO_CLIPS", "12") or "12")
+    except Exception:
+        max_clips = 12
+    if _VEO_CLIPS_GENERATED >= max_clips:
+        return None
 
-def draw_stylized_character(draw, cx, foot_y, scale=1.0, color=(255, 214, 58, 255), facing=1,
-                            pose="explain", t=0.0, mouth_open=0.0, blink=False, expr="calm",
-                            draw_face=True, head_tilt=0.0):
-    s = scale
-    lw = max(3, int(round(11.5 * s)))
-    head_r = 45.0 * s
-    torso_h = 114.0 * s
-    leg_len = 124.0 * s
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+    for m in _CACHED_VEO_MODELS:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:predictLongRunning"
+            body = {
+                "instances": [{"prompt": prompt_en}],
+                "parameters": {"aspectRatio": "9:16"},
+            }
+            r = requests.post(url, headers=headers, json=body, timeout=45)
+            if r.status_code in (401, 402, 403):
+                log(f"  -> Google AI Veo ({m}) HTTP {r.status_code} (Billing/Paid tier needed on GEMINI_API_KEY). Switching smoothly to Photorealistic Images!")
+                _VEO_DEAD = True
+                return None
+            if r.status_code == 429:
+                log(f"  -> Google AI Veo ({m}) HTTP 429 (Quota limit reached). Switching remaining shots to Photorealistic Images.")
+                _VEO_DEAD = True
+                return None
+            if r.status_code != 200:
+                log(f"  -> Google AI Veo ({m}) HTTP {r.status_code}: {(r.text or '')[:140]}")
+                continue
 
-    bob = math.sin(t * 3.4) * 3.8 * s
-    if pose == "walk":
-        bob = -abs(math.sin(t * 7.2)) * 10.5 * s
-    elif pose in ("explain", "point_up"):
-        bob += mouth_open * -3.5 * s
+            op_name = r.json().get("name", "")
+            if not op_name:
+                continue
+            log(f"  -> Google AI Veo ({m}) rendering real moving clip... ({op_name.split('/')[-1][:14]})")
 
-    hip_y = foot_y - leg_len + bob
-    neck_y = hip_y - torso_h
-    head_cy = neck_y - head_r * 0.90
+            op_url = f"https://generativelanguage.googleapis.com/v1beta/{op_name}"
+            for _ in range(36):
+                time.sleep(8)
+                pr = requests.get(op_url, headers={"x-goog-api-key": api_key}, timeout=30)
+                if pr.status_code != 200:
+                    continue
+                pj = pr.json()
+                if not pj.get("done"):
+                    continue
+                if pj.get("error"):
+                    log(f"  -> Google AI Veo error: {str(pj.get('error'))[:140]}")
+                    break
 
-    if pose == "walk":
-        ph = t * 7.2
-        l_str = math.sin(ph) * 44 * s * facing
-        r_str = math.sin(ph + math.pi) * 44 * s * facing
-        l_up = max(0.0, -math.cos(ph)) * 17 * s
-        r_up = max(0.0, -math.cos(ph + math.pi)) * 17 * s
-        lk = (cx + l_str * 0.55 + 7 * s * facing, hip_y + leg_len * 0.5 - l_up * 0.5)
-        rk = (cx + r_str * 0.55 + 7 * s * facing, hip_y + leg_len * 0.5 - r_up * 0.5)
-        lf = (cx + l_str, foot_y - l_up)
-        rf = (cx + r_str, foot_y - r_up)
-    elif pose == "sit":
-        hip_y = foot_y - leg_len * 0.56 + bob * 0.4
-        neck_y = hip_y - torso_h * 0.94
-        head_cy = neck_y - head_r * 0.90
-        lk = (cx + 58 * s * facing, hip_y + 4 * s)
-        rk = (cx + 42 * s * facing, hip_y + 10 * s)
-        lf = (cx + 66 * s * facing, foot_y)
-        rf = (cx + 46 * s * facing, foot_y)
-    else:
-        lk = (cx - 18 * s, hip_y + leg_len * 0.5)
-        rk = (cx + 18 * s, hip_y + leg_len * 0.5)
-        lf = (cx - 24 * s, foot_y)
-        rf = (cx + 24 * s, foot_y)
+                resp = pj.get("response") or {}
+                vid_uri = None
+                samples = (resp.get("generateVideoResponse") or {}).get("generatedSamples") or []
+                if samples and isinstance(samples[0], dict):
+                    vid_obj = samples[0].get("video") or {}
+                    vid_uri = vid_obj.get("uri")
+                if not vid_uri:
+                    vids = resp.get("videos") or []
+                    if vids and isinstance(vids[0], dict):
+                        vid_uri = vids[0].get("uri")
+                        if not vid_uri and vids[0].get("bytesBase64Encoded"):
+                            open(out_mp4, "wb").write(base64.b64decode(vids[0]["bytesBase64Encoded"]))
+                            if os.path.getsize(out_mp4) > 50000:
+                                _VEO_CLIPS_GENERATED += 1
+                                return out_mp4, f"google_veo:{m}"
 
-    hip = (cx, hip_y)
-    draw_limb(draw, hip, lk, lw, color)
-    draw_limb(draw, lk, lf, lw, color)
-    draw_limb(draw, lf, (lf[0] + 16 * s * facing, lf[1]), lw, color)
-    draw_limb(draw, hip, rk, lw, color)
-    draw_limb(draw, rk, rf, lw, color)
-    draw_limb(draw, rf, (rf[0] + 16 * s * facing, rf[1]), lw, color)
+                if vid_uri:
+                    dl = requests.get(vid_uri, headers={"x-goog-api-key": api_key}, allow_redirects=True, timeout=120)
+                    if dl.status_code == 200 and len(dl.content) > 50000:
+                        open(out_mp4, "wb").write(dl.content)
+                        _VEO_CLIPS_GENERATED += 1
+                        return out_mp4, f"google_veo:{m}"
+                break
+        except Exception as e:
+            log(f"  -> Google AI Veo ({m}) note: {str(e)[:100]}")
 
-    lean = (16 if pose == "sad" else (7 if pose in ("explain", "offer", "puppet") else 0)) * s * facing
-    neck = (cx + lean, neck_y)
-    head_cx = cx + lean * 1.25 + head_tilt * 8 * s
+    return None
 
-    sw_top = 18 * s
-    sw_bot = 11 * s
-    draw.polygon([
-        (neck[0] - sw_top, neck[1] + 6 * s),
-        (neck[0] + sw_top, neck[1] + 6 * s),
-        (hip[0] + sw_bot, hip[1]),
-        (hip[0] - sw_bot, hip[1]),
-    ], fill=color)
-    draw.ellipse((neck[0] - sw_top, neck[1] - 4 * s, neck[0] + sw_top, neck[1] + 18 * s), fill=color)
-    draw.ellipse((hip[0] - sw_bot, hip[1] - 8 * s, hip[0] + sw_bot, hip[1] + 10 * s), fill=color)
+def try_gemini_photorealistic_image(prompt_en, api_key):
+    global _GEMINI_IMG_FAILS
+    if _GEMINI_IMG_FAILS >= 4 or not api_key:
+        return None
 
-    sh = (neck[0], neck[1] + 12 * s)
-    wave = math.sin(t * 5.2) * 14 * s
+    for m in (_CACHED_IMAGE_MODELS or []):
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
+            payload = json.dumps({
+                "contents": [{"parts": [{"text": f"Generate a vertical 9:16 photorealistic documentary photograph: {prompt_en}"}]}],
+                "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+            }).encode("utf-8")
+            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            for part in data.get("candidates", [{}])[0].get("content", {}).get("parts", []):
+                idata = part.get("inlineData") or part.get("inline_data")
+                if idata and idata.get("data") and "image" in str(idata.get("mimeType") or idata.get("mime_type") or "image"):
+                    raw = base64.b64decode(idata["data"])
+                    im = Image.open(io.BytesIO(raw))
+                    im.load()
+                    if im.width >= 256 and im.height >= 256:
+                        _GEMINI_IMG_FAILS = 0
+                        return prepare_vertical_canvas(im), f"gemini_image:{m}"
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                time.sleep(2.5)
+            log(f"  -> Gemini Image ({m}) HTTP {e.code}")
+        except Exception as e:
+            log(f"  -> Gemini Image ({m}) note: {str(e)[:80]}")
 
-    if pose == "explain":
-        e1 = (sh[0] + 46 * s * facing, sh[1] + 20 * s)
-        h1 = (sh[0] + 82 * s * facing, sh[1] - 28 * s + wave)
-        e2 = (sh[0] - 28 * s * facing, sh[1] + 42 * s)
-        h2 = (sh[0] - 20 * s * facing, sh[1] + 84 * s)
-    elif pose == "point_up":
-        e1 = (sh[0] + 46 * s * facing, sh[1] - 10 * s)
-        h1 = (sh[0] + 62 * s * facing, sh[1] - 78 * s + wave * 0.45)
-        e2 = (sh[0] - 28 * s * facing, sh[1] + 44 * s)
-        h2 = (sh[0] - 20 * s * facing, sh[1] + 88 * s)
-    elif pose == "think":
-        e1 = (sh[0] + 34 * s * facing, sh[1] + 32 * s)
-        h1 = (head_cx + 12 * s * facing, head_cy + head_r * 0.85)
-        e2 = (sh[0] - 30 * s * facing, sh[1] + 36 * s)
-        h2 = (sh[0] + 18 * s * facing, sh[1] + 42 * s)
-    elif pose == "offer":
-        e1 = (sh[0] + 48 * s * facing, sh[1] + 24 * s)
-        h1 = (sh[0] + 98 * s * facing, sh[1] + 10 * s + wave * 0.4)
-        e2 = (sh[0] - 24 * s * facing, sh[1] + 44 * s)
-        h2 = (sh[0] - 18 * s * facing, sh[1] + 86 * s)
-    elif pose == "hold_mask":
-        e1 = (sh[0] + 44 * s * facing, sh[1] + 22 * s)
-        h1 = (head_cx + 58 * s * facing, head_cy + 8 * s + math.sin(t * 2.8) * 10 * s)
-        e2 = (sh[0] - 24 * s * facing, sh[1] + 44 * s)
-        h2 = (sh[0] - 18 * s * facing, sh[1] + 86 * s)
-    elif pose == "puppet":
-        e1 = (sh[0] + 36 * s * facing, sh[1] + 16 * s + wave * 0.5)
-        h1 = (sh[0] + 72 * s * facing, sh[1] + 32 * s - wave * 0.5)
-        e2 = (sh[0] - 36 * s * facing, sh[1] + 16 * s - wave * 0.5)
-        h2 = (sh[0] - 72 * s * facing, sh[1] + 32 * s + wave * 0.5)
-    elif pose == "sad":
-        e1 = (sh[0] + 28 * s * facing, sh[1] + 38 * s)
-        h1 = (sh[0] + 6 * s * facing, sh[1] + 28 * s)
-        e2 = (sh[0] - 22 * s * facing, sh[1] + 48 * s)
-        h2 = (sh[0] - 10 * s * facing, sh[1] + 92 * s)
-    elif pose == "sit":
-        e1 = (sh[0] + 42 * s * facing, sh[1] + 28 * s)
-        h1 = (sh[0] + 84 * s * facing, sh[1] + 12 * s + wave * 0.5)
-        e2 = (sh[0] - 22 * s * facing, sh[1] + 44 * s)
-        h2 = (sh[0] + 16 * s * facing, sh[1] + 64 * s)
-    elif pose == "walk":
-        sw = math.sin(t * 7.2) * 36 * s * facing
-        e1 = (sh[0] - sw * 0.55, sh[1] + 42 * s)
-        h1 = (sh[0] - sw, sh[1] + 82 * s)
-        e2 = (sh[0] + sw * 0.55, sh[1] + 42 * s)
-        h2 = (sh[0] + sw, sh[1] + 82 * s)
-    else:
-        e1 = (sh[0] + 28 * s * facing, sh[1] + 42 * s)
-        h1 = (sh[0] + 22 * s * facing, sh[1] + 86 * s)
-        e2 = (sh[0] - 28 * s * facing, sh[1] + 42 * s)
-        h2 = (sh[0] - 22 * s * facing, sh[1] + 86 * s)
+    for m in (_CACHED_IMAGEN_MODELS or []):
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:predict?key={api_key}"
+            payload = json.dumps({
+                "instances": [{"prompt": prompt_en}],
+                "parameters": {"sampleCount": 1, "aspectRatio": "9:16"},
+            }).encode("utf-8")
+            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            preds = data.get("predictions", [])
+            if preds and preds[0].get("bytesBase64Encoded"):
+                raw = base64.b64decode(preds[0]["bytesBase64Encoded"])
+                im = Image.open(io.BytesIO(raw))
+                im.load()
+                if im.width >= 256 and im.height >= 256:
+                    _GEMINI_IMG_FAILS = 0
+                    return prepare_vertical_canvas(im), f"imagen:{m}"
+        except urllib.error.HTTPError as e:
+            log(f"  -> Imagen ({m}) HTTP {e.code}")
+        except Exception as e:
+            log(f"  -> Imagen ({m}) note: {str(e)[:80]}")
 
-    draw_limb(draw, sh, e2, max(2, lw - 2), color)
-    draw_limb(draw, e2, h2, max(2, lw - 2), color)
-    draw_limb(draw, sh, e1, max(2, lw - 2), color)
-    draw_limb(draw, e1, h1, max(2, lw - 2), color)
+    _GEMINI_IMG_FAILS += 1
+    return None
 
-    if pose == "point_up":
-        draw_limb(draw, h1, (h1[0] + 2 * s * facing, h1[1] - 22 * s), max(2, int(6 * s)), color)
-    elif pose == "explain":
-        draw_limb(draw, h1, (h1[0] + 10 * s * facing, h1[1] - 16 * s), max(2, int(5 * s)), color)
-        draw_limb(draw, h1, (h1[0] - 4 * s * facing, h1[1] - 18 * s), max(2, int(5 * s)), color)
+def try_pexels_video_clip(query, out_mp4):
+    pkey = os.environ.get("PEXELS_API_KEY", "").strip()
+    if not pkey or not query:
+        return None
+    try:
+        r = requests.get(
+            "https://api.pexels.com/videos/search",
+            headers={"Authorization": pkey},
+            params={"query": query, "per_page": 8, "orientation": "portrait"},
+            timeout=25,
+        )
+        vids = r.json().get("videos", []) if r.status_code == 200 else []
+        if not vids:
+            r2 = requests.get(
+                "https://api.pexels.com/videos/search",
+                headers={"Authorization": pkey},
+                params={"query": query, "per_page": 8},
+                timeout=25,
+            )
+            vids = r2.json().get("videos", []) if r2.status_code == 200 else []
+        for v in vids:
+            vid_url = None
+            for vf in sorted(v.get("video_files", []), key=lambda x: abs((x.get("width") or 0) - 720)):
+                lk = vf.get("link", "")
+                if lk and lk not in _USED_MEDIA_URLS and vf.get("file_type") == "video/mp4":
+                    vid_url = lk
+                    break
+            if vid_url:
+                vr = requests.get(vid_url, timeout=60)
+                if vr.status_code == 200 and len(vr.content) > 50000:
+                    open(out_mp4, "wb").write(vr.content)
+                    _USED_MEDIA_URLS.add(vid_url)
+                    return out_mp4
+    except Exception as e:
+        log(f"  -> Pexels video note: {str(e)[:90]}")
+    return None
 
-    draw.ellipse((head_cx - head_r, head_cy - head_r, head_cx + head_r, head_cy + head_r), fill=color)
-    if draw_face and color[3] > 200:
-        hl_col = (min(255, color[0] + 35), min(255, color[1] + 35), min(255, color[2] + 35), 110)
-        draw.arc((head_cx - head_r + 4*s, head_cy - head_r + 4*s, head_cx + head_r - 4*s, head_cy + head_r - 4*s),
-                 200, 310, fill=hl_col, width=max(2, int(4 * s)))
+def try_pollinations_flux_image(prompt_en, seed):
+    try:
+        clean_p = urllib.parse.quote(prompt_en[:380], safe="")
+        url = f"https://image.pollinations.ai/prompt/{clean_p}?width=720&height=1280&model=flux&nologo=true&seed={seed}"
+        r = requests.get(url, headers=UA_HEADERS, timeout=45)
+        if r.status_code == 200 and len(r.content) > 12000:
+            im = Image.open(io.BytesIO(r.content))
+            im.load()
+            if im.width >= 300 and im.height >= 300:
+                return prepare_vertical_canvas(im), "pollinations_flux"
+    except Exception as e:
+        log(f"  -> Pollinations note: {str(e)[:80]}")
+    return None
 
-        fx = head_cx + 10 * s * facing
-        ey = head_cy - 5 * s
-        edx = 12 * s
-        er = max(2.4, 4.8 * s)
-        fc = (15, 15, 22, 255)
+def try_wikimedia_real_photo(query):
+    if not query:
+        return None
+    try:
+        r = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            headers=UA_HEADERS,
+            params={
+                "action": "query",
+                "format": "json",
+                "generator": "search",
+                "gsrnamespace": 6,
+                "gsrsearch": f"{query} filetype:bitmap",
+                "gsrlimit": 12,
+                "prop": "imageinfo",
+                "iiprop": "url|mime|size",
+                "iiurlwidth": 1080,
+            },
+            timeout=25,
+        )
+        if r.status_code != 200:
+            return None
+        pages = list((r.json().get("query", {}).get("pages", {}) or {}).values())
+        for pg in pages:
+            infos = pg.get("imageinfo") or []
+            if not infos:
+                continue
+            info = infos[0]
+            mime = str(info.get("mime", "")).lower()
+            if "jpeg" not in mime and "png" not in mime:
+                continue
+            img_url = info.get("thumburl") or info.get("url")
+            if not img_url or img_url in _USED_MEDIA_URLS:
+                continue
+            ir = requests.get(img_url, headers=UA_HEADERS, timeout=25)
+            if ir.status_code == 200 and len(ir.content) > 15000:
+                im = Image.open(io.BytesIO(ir.content))
+                im.load()
+                if im.width >= 400 and im.height >= 300:
+                    _USED_MEDIA_URLS.add(img_url)
+                    return prepare_vertical_canvas(im), "wikimedia_real_photo"
+    except Exception as e:
+        log(f"  -> Wikimedia photo note: {str(e)[:80]}")
+    return None
 
-        for ex in (fx - edx, fx + edx):
-            if blink:
-                draw.line([(ex - er, ey), (ex + er, ey)], fill=fc, width=max(2, int(2.8 * s)))
-            else:
-                draw.ellipse((ex - er, ey - er, ex + er, ey + er), fill=fc)
-                draw.ellipse((ex - er*0.45, ey - er*0.55, ex + er*0.15, ey - er*0.05), fill=(255, 255, 255, 220))
-
-        if expr == "sad":
-            draw.line([(fx - edx - 7*s, ey - 9*s), (fx - edx + 6*s, ey - 16*s)], fill=fc, width=max(2, int(2.8*s)))
-            draw.line([(fx + edx - 6*s, ey - 16*s), (fx + edx + 7*s, ey - 9*s)], fill=fc, width=max(2, int(2.8*s)))
-        elif expr == "intense":
-            draw.line([(fx - edx - 7*s, ey - 16*s), (fx - edx + 6*s, ey - 10*s)], fill=fc, width=max(2, int(3.0*s)))
-            draw.line([(fx + edx - 6*s, ey - 10*s), (fx + edx + 7*s, ey - 16*s)], fill=fc, width=max(2, int(3.0*s)))
-        elif expr == "think":
-            draw.line([(fx - edx - 6*s, ey - 13*s), (fx - edx + 5*s, ey - 13*s)], fill=fc, width=max(2, int(2.6*s)))
-            draw.line([(fx + edx - 5*s, ey - 18*s), (fx + edx + 6*s, ey - 14*s)], fill=fc, width=max(2, int(2.6*s)))
-        elif expr == "curious":
-            draw.arc((fx - edx - 6*s, ey - 19*s, fx - edx + 6*s, ey - 8*s), 190, 350, fill=fc, width=max(2, int(2.5*s)))
-            draw.arc((fx + edx - 6*s, ey - 19*s, fx + edx + 6*s, ey - 8*s), 190, 350, fill=fc, width=max(2, int(2.5*s)))
-
-        my = head_cy + 16 * s
-        mw = 10 * s
-        if mouth_open > 0.14:
-            mh = max(3.5, 9.5 * s * min(1.0, mouth_open))
-            draw.ellipse((fx - mw * 0.75, my - mh * 0.45, fx + mw * 0.75, my + mh * 0.75), fill=fc)
-        elif expr == "sad":
-            draw.arc((fx - mw, my, fx + mw, my + 11 * s), 200, 340, fill=fc, width=max(2, int(2.8 * s)))
-        elif expr == "smile":
-            draw.arc((fx - mw, my - 7 * s, fx + mw, my + 7 * s), 20, 160, fill=fc, width=max(2, int(2.8 * s)))
-        else:
-            draw.line([(fx - mw * 0.65, my), (fx + mw * 0.65, my)], fill=fc, width=max(2, int(2.8 * s)))
-
-    return {"head": (head_cx, head_cy), "hand1": h1, "hand2": h2, "hip": hip}
-
-def make_scene_backdrop(scene_type):
-    bg = Image.new("RGBA", (W, H), (5, 6, 12, 255))
-    d = ImageDraw.Draw(bg)
-    top_col = (10, 18, 34) if scene_type in ("submarine_deep_sea", "mega_dam_hydro", "airplane_wing_sky", "bridge_suspension_load") else (16, 18, 30)
-    for y in range(0, H, 8):
-        u = y / H
-        r = int(top_col[0] * (1 - u) + 4 * u)
-        g = int(top_col[1] * (1 - u) + 5 * u)
-        b = int(top_col[2] * (1 - u) + 10 * u)
-        d.rectangle((0, y, W, y + 8), fill=(r, g, b, 255))
-
-    lc = (44, 48, 66, 255)
-    lc2 = (26, 29, 42, 255)
-    floor_y = 930
-
-    if scene_type == "blueprint_cutaway":
-        for gx in range(0, W, 48):
-            d.line([(gx, 180), (gx, 1020)], fill=(22, 34, 52, 130), width=1)
-        for gy in range(180, 1020, 48):
-            d.line([(0, gy), (W, gy)], fill=(22, 34, 52, 130), width=1)
-        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-    elif scene_type == "bullet_train_track":
-        d.line([(0, 420), (W, 420)], fill=(65, 210, 255, 160), width=3)
-        d.line([(0, 442), (W, 442)], fill=(45, 70, 95, 130), width=2)
-        for px in (110, 610):
-            d.line([(px, 380), (px, floor_y)], fill=(40, 46, 64, 255), width=6)
-            d.line([(px, 420), (px + (40 if px < 300 else -40), 420)], fill=(65, 210, 255, 180), width=4)
-        d.line([(0, floor_y), (W, floor_y)], fill=(120, 135, 160, 255), width=5)
-        d.line([(0, floor_y + 12), (W, floor_y + 12)], fill=(55, 62, 82, 255), width=4)
-    elif scene_type == "high_voltage_grid":
-        tx = W // 2
-        d.line([(tx - 110, floor_y), (tx - 32, 310)], fill=(55, 64, 86, 255), width=6)
-        d.line([(tx + 110, floor_y), (tx + 32, 310)], fill=(55, 64, 86, 255), width=6)
-        for cy_arm, aw in ((390, 175), (510, 225), (640, 195)):
-            d.line([(tx - aw, cy_arm), (tx + aw, cy_arm)], fill=(65, 75, 98, 255), width=6)
-            d.line([(0, cy_arm + 16), (tx - aw, cy_arm + 12)], fill=(40, 180, 255, 110), width=2)
-            d.line([(tx + aw, cy_arm + 12), (W, cy_arm + 16)], fill=(40, 180, 255, 110), width=2)
-        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-    elif scene_type == "mega_dam_hydro":
-        d.polygon([(140, floor_y), (235, 360), (315, 360), (345, floor_y)], fill=(34, 40, 56, 255), outline=(85, 98, 125, 255), width=3)
-        d.rectangle((0, 410, 225, floor_y), fill=(16, 58, 96, 170))
-        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-    elif scene_type == "bridge_suspension_load":
-        for tx in (185, 535):
-            d.rectangle((tx - 14, 340, tx + 14, floor_y), fill=(36, 42, 58, 255), outline=(85, 96, 120, 255), width=2)
-            d.line([(tx - 32, 440), (tx + 32, 440)], fill=(85, 96, 120, 255), width=5)
-        d.line([(0, 730), (W, 730)], fill=(255, 214, 58, 200), width=6)
-        d.line([(0, floor_y), (W, floor_y)], fill=(20, 45, 75, 255), width=4)
-    elif scene_type == "tunnel_boring_shield":
-        d.rectangle((0, 340, W, floor_y), fill=(18, 16, 24, 255))
-        for ry in range(370, floor_y, 70):
-            d.line([(0, ry), (W, ry)], fill=(36, 32, 46, 180), width=2)
-        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-    elif scene_type in ("street_rain_talk", "walk_away_echo"):
-        d.rectangle((495, 470, 680, floor_y), fill=(11, 13, 22, 255), outline=lc2, width=2)
-        d.rectangle((25, 540, 160, floor_y), fill=(9, 11, 19, 255), outline=lc2, width=2)
-        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-    elif scene_type == "clock_tension":
-        cx, cy, cr = W // 2, 575, 255
-        d.ellipse((cx - cr, cy - cr, cx + cr, cy + cr), fill=(12, 10, 18, 200), outline=(140, 42, 55, 165), width=4)
-        for h in range(12):
-            ang = math.radians(h * 30)
-            d.line([(cx + math.cos(ang)*(cr-30), cy + math.sin(ang)*(cr-30)), (cx + math.cos(ang)*(cr-10), cy + math.sin(ang)*(cr-10))],
-                   fill=(210, 75, 85, 180), width=4 if h % 3 == 0 else 2)
-        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-    else:
-        for r in (150, 275, 410):
-            d.ellipse((W//2 - r, 590 - r, W//2 + r, 590 + r), outline=(24, 34, 52, 130), width=2)
-        if scene_type not in ("submarine_deep_sea", "airplane_wing_sky", "jet_engine_turbine", "reactor_core_energy"):
-            d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
-
-    return bg
-
-def draw_neon_badge(img, text, local_t, tbt_mode=False):
-    if not text or not text.strip():
-        return
-    txt = text.strip().upper()[:22]
-    ease = min(1.0, local_t / 0.28)
-    y_off = int((1.0 - ease) * -28)
-    alpha = int(ease * 245)
-
+def make_emergency_blueprint_photo():
+    img = Image.new("RGB", (900, 1600), (14, 20, 32))
     d = ImageDraw.Draw(img)
-    f = get_font(26)
-    bb = d.textbbox((0, 0), txt, font=f)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    px, py = 24, 11
-    bw, bh = tw + px * 2, th + py * 2
-    x0 = (W - bw) // 2
-    y0 = (212 if tbt_mode else 188) + y_off
+    for x in range(0, 900, 45):
+        d.line([(x, 0), (x, 1600)], fill=(24, 36, 56), width=1)
+    for y in range(0, 1600, 45):
+        d.line([(0, y), (900, y)], fill=(24, 36, 56), width=1)
+    for r in (160, 280, 400):
+        d.ellipse((450 - r, 800 - r, 450 + r, 800 + r), outline=(65, 130, 185), width=3)
+    return img
 
-    border_col = (235, 55, 70, alpha) if tbt_mode else (255, 208, 55, alpha)
-    bg_col = (25, 10, 14, int(alpha * 0.88)) if tbt_mode else (22, 20, 12, int(alpha * 0.88))
-    d.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), radius=bh // 2, fill=bg_col, outline=border_col, width=3)
-    d.text((x0 + px, y0 + py - 2), txt, font=f, fill=(255, 245, 220, alpha))
+def fetch_shot_visual(prompt_en, stock_query, shot_idx, api_key, allow_veo=True):
+    if allow_veo:
+        veo_out = os.path.join(WORK_DIR, f"veo_shot_{shot_idx}.mp4")
+        vres = try_google_ai_veo_video(prompt_en, veo_out, api_key)
+        if vres:
+            return {"type": "video", "data": vres[0], "source": vres[1]}
 
-def make_glow_title_layer(title_text, tbt_mode=False):
-    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    if not title_text.strip():
-        return layer
-    txt = title_text.strip().upper()[:24]
-    f = get_font(46 if tbt_mode else 44, serif=tbt_mode)
-    tmp = Image.new("RGBA", (W, 200), (0, 0, 0, 0))
-    td = ImageDraw.Draw(tmp)
-    bb = td.textbbox((0, 0), txt, font=f)
-    tw = bb[2] - bb[0]
-    tx, ty = (W - tw) // 2, 55
-    if tbt_mode:
-        td.text((tx, ty), txt, font=f, fill=(245, 38, 50, 235))
-        glow = tmp.filter(ImageFilter.GaussianBlur(radius=10))
-        layer.alpha_composite(glow, (0, 58))
-        ImageDraw.Draw(layer).text((tx, ty + 58), txt, font=f, fill=(245, 52, 62, 255))
+    if os.environ.get("PEXELS_API_KEY", "").strip():
+        vid_out = os.path.join(WORK_DIR, f"pexels_shot_{shot_idx}.mp4")
+        vpath = try_pexels_video_clip(stock_query, vid_out)
+        if vpath:
+            return {"type": "video", "data": vpath, "source": "pexels_hd_video"}
+
+    res = try_gemini_photorealistic_image(prompt_en, api_key)
+    if res:
+        time.sleep(0.8)
+        return {"type": "image", "data": res[0], "source": res[1]}
+
+    res = try_pollinations_flux_image(prompt_en, seed=1000 + shot_idx * 73)
+    if res:
+        return {"type": "image", "data": res[0], "source": res[1]}
+
+    for q_try in (stock_query, " ".join(stock_query.split()[:2]), "railway electric train engineering"):
+        res = try_wikimedia_real_photo(q_try)
+        if res:
+            return {"type": "image", "data": res[0], "source": res[1]}
+
+    return {"type": "image", "data": make_emergency_blueprint_photo(), "source": "blueprint_fallback"}
+
+def decode_video_clip_frames(mp4_path, target_frames):
+    vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS}"
+    p = subprocess.run([
+        "ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", mp4_path,
+        "-vf", vf, "-frames:v", str(target_frames), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"
+    ], capture_output=True)
+    if p.returncode != 0 or len(p.stdout) < W * H * 3:
+        return None
+    raw = p.stdout
+    frame_bytes = W * H * 3
+    frames = []
+    n_avail = len(raw) // frame_bytes
+    for i in range(n_avail):
+        chunk = raw[i * frame_bytes:(i + 1) * frame_bytes]
+        frames.append(Image.frombytes("RGB", (W, H), chunk))
+    return frames if frames else None
+
+def render_ken_burns_frame(src_img, u, move_type):
+    e = u * u * (3.0 - 2.0 * u)
+    sw, sh = src_img.width, src_img.height
+
+    if move_type == "zoom_in":
+        zoom = 1.02 + 0.14 * e
+        cx, cy = sw * 0.5, sh * (0.50 - 0.02 * e)
+    elif move_type == "zoom_out":
+        zoom = 1.16 - 0.14 * e
+        cx, cy = sw * 0.5, sh * (0.48 + 0.02 * e)
+    elif move_type == "pan_right":
+        zoom = 1.14
+        cx, cy = sw * (0.45 + 0.10 * e), sh * 0.5
+    elif move_type == "pan_left":
+        zoom = 1.14
+        cx, cy = sw * (0.55 - 0.10 * e), sh * 0.5
     else:
-        td.text((tx, ty), txt, font=f, fill=(255, 192, 35, 210))
-        glow = tmp.filter(ImageFilter.GaussianBlur(radius=9))
-        layer.alpha_composite(glow, (0, 48))
-        ImageDraw.Draw(layer).text((tx, ty + 48), txt, font=f, fill=(255, 234, 130, 255))
-    return layer
+        zoom = 1.12 + 0.04 * e
+        cx, cy = sw * 0.5, sh * (0.54 - 0.08 * e)
 
-def make_tbt_frame_mask():
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 255))
-    mask = Image.new("L", (W, H), 255)
-    md = ImageDraw.Draw(mask)
-    md.rounded_rectangle((32, 275, W - 32, 1020), radius=48, fill=0)
-    mask = mask.filter(ImageFilter.GaussianBlur(radius=7))
-    ov.putalpha(mask)
+    cw = sw / zoom
+    ch = sh / zoom
+    x0 = max(0.0, min(sw - cw, cx - cw * 0.5))
+    y0 = max(0.0, min(sh - ch, cy - ch * 0.5))
+    sx = cw / W
+    sy = ch / H
+    return src_img.transform((W, H), Image.AFFINE, (sx, 0, x0, 0, sy, y0), resample=Image.BILINEAR)
+
+def make_documentary_vignette():
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    for y in range(0, 140):
+        a = int((1.0 - y / 140.0) * 110)
+        d.line([(0, y), (W, y)], fill=(0, 0, 0, a))
+    for y in range(H - 340, H):
+        u = (y - (H - 340)) / 340.0
+        a = int((u ** 1.4) * 205)
+        d.line([(0, y), (W, y)], fill=(0, 0, 0, a))
     return ov
-
-def draw_glowing_chess_king(draw, cx, by, s=1.0, col=(255, 214, 58, 255)):
-    draw.rectangle((cx - 5*s, by - 142*s, cx + 5*s, by - 110*s), fill=col)
-    draw.rectangle((cx - 16*s, by - 132*s, cx + 16*s, by - 122*s), fill=col)
-    draw.polygon([
-        (cx - 26*s, by - 108*s), (cx + 26*s, by - 108*s),
-        (cx + 18*s, by - 78*s), (cx - 18*s, by - 78*s)
-    ], fill=col)
-    draw.polygon([
-        (cx - 16*s, by - 78*s), (cx + 16*s, by - 78*s),
-        (cx + 30*s, by - 18*s), (cx - 30*s, by - 18*s)
-    ], fill=col)
-    draw.rounded_rectangle((cx - 38*s, by - 20*s, cx + 38*s, by), radius=8, fill=col)
-
-def render_scene_frame(bg_img, scene_type, local_t, scene_dur, mouth_open, global_t, impact=False, tbt_mode=False):
-    gw, gh = W // 4, H // 4
-    glow_low = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow_low)
-    fg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    fd = ImageDraw.Draw(fg)
-
-    floor_y = 930
-    y_col = (255, 214, 58, 255)
-    y_glow = (255, 180, 20, 240)
-    w_col = (242, 246, 255, 255)
-    w_glow = (195, 220, 255, 90)
-    red_glow = (255, 45, 70, 220)
-    cyan_glow = (40, 225, 255, 210)
-
-    blink_y = ((global_t % 3.6) > 3.46)
-    blink_w = (((global_t + 1.3) % 4.0) > 3.87)
-    prog = min(1.0, max(0.0, local_t / max(0.2, scene_dur)))
-
-    for di in range(18):
-        dx = (di * 83 + global_t * (14 + (di % 3) * 8)) % W
-        dy = (260 + di * 57 - global_t * (18 + (di % 4) * 7)) % 720 + 200
-        da = int(32 + 32 * math.sin(global_t * 2.4 + di))
-        rr = 2 + (di % 3)
-        mcol = (255, 215, 95, da) if di % 3 != 0 else (90, 220, 255, da)
-        fd.ellipse((dx - rr, dy - rr, dx + rr, dy + rr), fill=mcol)
-
-    if scene_type == "bullet_train_track":
-        for si in range(14):
-            sx = W - ((global_t * 950 + si * 97) % (W + 180))
-            sy = 460 + (si * 33) % 430
-            fd.line([(sx, sy), (sx + 110, sy)], fill=(90, 225, 255, 95), width=2)
-        ty = 760 + math.sin(global_t * 24.0) * 2.5
-        tx = 85 + math.sin(global_t * 2.2) * 28
-        fd.polygon([(tx, ty + 145), (tx + 430, ty + 145), (tx + 545, ty + 112), (tx + 440, ty + 35), (tx, ty + 35)],
-                   fill=(24, 30, 46, 255), outline=(255, 214, 58, 255), width=4)
-        fd.line([(tx + 10, ty + 96), (tx + 515, ty + 96)], fill=(255, 214, 58, 255), width=6)
-        for wx in range(int(tx + 35), int(tx + 390), 68):
-            fd.rounded_rectangle((wx, ty + 52, wx + 46, ty + 82), radius=6, fill=(75, 230, 255, 220))
-        for whx in (tx + 85, tx + 175, tx + 335, tx + 425):
-            fd.ellipse((whx - 24, floor_y - 46, whx + 24, floor_y - 2), fill=(40, 45, 60, 255), outline=(255, 214, 58, 255), width=4)
-        px_top = tx + 210
-        fd.line([(tx + 175, ty + 35), (px_top + 25, 580), (px_top, 420)], fill=(255, 214, 58, 255), width=5)
-        gd.ellipse((px_top/4 - 16, 420/4 - 16, px_top/4 + 16, 420/4 + 16), fill=cyan_glow)
-        for spk in range(7):
-            ang = global_t * 19.0 + spk * 0.9
-            slen = 18 + (spk % 3) * 14
-            fd.line([(px_top, 420), (px_top + math.cos(ang)*slen, 420 + math.sin(ang)*slen)], fill=(120, 245, 255, 240), width=3)
-
-    elif scene_type == "jet_engine_turbine":
-        cx, cy = W // 2, 600
-        for fi in range(9):
-            fy = 420 + fi * 44
-            off = (global_t * 520 + fi * 65) % 260
-            fd.line([(40 + off, fy), (135 + off, fy)], fill=(70, 225, 255, 130), width=3)
-            fd.line([(W - 260 + off, fy), (W - 165 + off, fy)], fill=(255, 130, 55, 150), width=4)
-        gd.ellipse(((cx - 190)//4, (cy - 190)//4, (cx + 190)//4, (cy + 190)//4), fill=(255, 120, 35, 155))
-        fd.ellipse((cx - 210, cy - 210, cx + 210, cy + 210), fill=(16, 20, 32, 255), outline=(255, 214, 58, 255), width=6)
-        fd.ellipse((cx - 176, cy - 176, cx + 176, cy + 176), fill=(32, 14, 18, 255), outline=(255, 95, 45, 220), width=3)
-        n_blades = 16
-        for bi in range(n_blades):
-            ang = global_t * 6.5 + (2.0 * math.pi * bi / n_blades)
-            x1, y1 = cx + math.cos(ang) * 44, cy + math.sin(ang) * 44
-            x2, y2 = cx + math.cos(ang + 0.24) * 168, cy + math.sin(ang + 0.24) * 168
-            fd.line([(x1, y1), (x2, y2)], fill=(255, 222, 95, 245), width=9)
-        fd.ellipse((cx - 48, cy - 48, cx + 48, cy + 48), fill=(255, 214, 58, 255), outline=(255, 250, 220, 255), width=3)
-
-    elif scene_type == "submarine_deep_sea":
-        cx, cy = W // 2, 610 + math.sin(global_t * 2.2) * 14
-        for ai in range(8):
-            ang = ai * math.pi / 4
-            pulse = 250 - ((global_t * 70) % 45)
-            p0 = (cx + math.cos(ang) * (pulse + 45), cy + math.sin(ang) * (pulse * 0.72 + 35))
-            p1 = (cx + math.cos(ang) * pulse, cy + math.sin(ang) * (pulse * 0.72))
-            fd.line([p0, p1], fill=(60, 225, 255, 190), width=4)
-        gd.ellipse(((cx - 220)//4, (cy - 90)//4, (cx + 220)//4, (cy + 90)//4), fill=cyan_glow)
-        fd.rounded_rectangle((cx - 230, cy - 68, cx + 230, cy + 68), radius=68, fill=(18, 26, 44, 255), outline=(255, 214, 58, 255), width=5)
-        fd.rounded_rectangle((cx - 55, cy - 122, cx + 45, cy - 64), radius=14, fill=(24, 34, 56, 255), outline=(255, 214, 58, 255), width=4)
-        fd.line([(cx - 10, cy - 122), (cx - 10, cy - 156), (cx + 16, cy - 156)], fill=(255, 214, 58, 255), width=5)
-        for wx in (-120, -40, 40, 120):
-            fd.ellipse((cx + wx - 16, cy - 16, cx + wx + 16, cy + 16), fill=(70, 235, 255, 235), outline=(255, 245, 210, 255), width=2)
-
-    elif scene_type == "high_voltage_grid":
-        tx = W // 2
-        for cy_arm, aw in ((390, 175), (510, 225), (640, 195)):
-            for side in (-1, 1):
-                ix, iy = tx + side * aw, cy_arm + 12
-                gd.ellipse((ix/4 - 12, iy/4 - 12, ix/4 + 12, iy/4 + 12), fill=cyan_glow)
-                pts = [(ix, iy)]
-                for k in range(1, 7):
-                    pts.append((ix + math.sin(global_t * 32 + k * 2.3 + cy_arm) * 26, iy + k * 14))
-                fd.line(pts, fill=(90, 240, 255, 245), width=4)
-        draw_stylized_character(gd, 180/4, floor_y/4, 0.25*1.05, y_glow, 1, "point_up", global_t, draw_face=False)
-        draw_stylized_character(fd, 180, floor_y, 1.05, y_col, 1, "point_up", global_t, mouth_open, blink_y, "intense")
-
-    elif scene_type == "mega_dam_hydro":
-        for wi in range(5):
-            wy = 440 + wi * 95 + math.sin(global_t * 4.0 + wi) * 8
-            fd.line([(20, wy), (205, wy)], fill=(70, 225, 255, 190), width=4)
-        tcx, tcy = 485, 760
-        gd.ellipse(((tcx - 110)//4, (tcy - 110)//4, (tcx + 110)//4, (tcy + 110)//4), fill=y_glow)
-        draw_gear(fd, tcx, tcy, 115, 86, 12, global_t * 3.2, (36, 42, 60, 255), (255, 214, 58, 255))
-        fd.line([(325, 670), (tcx - 40, tcy - 20)], fill=(80, 235, 255, 235), width=14)
-
-    elif scene_type == "airplane_wing_sky":
-        cx, cy = W // 2, 595 + math.sin(global_t * 2.5) * 14
-        if int(global_t * 3) % 2 == 0:
-            bolt = [(cx - 80, 240), (cx - 25, 380), (cx - 65, 395), (cx - 5, 535)]
-            gd.line([(p[0]/4, p[1]/4) for p in bolt], fill=cyan_glow, width=6)
-            fd.line(bolt, fill=(140, 245, 255, 245), width=5)
-        gd.ellipse(((cx - 210)//4, (cy - 70)//4, (cx + 210)//4, (cy + 70)//4), fill=y_glow)
-        fd.polygon([(cx - 250, cy + 20), (cx + 220, cy + 20), (cx + 275, cy - 5), (cx + 210, cy - 32), (cx - 210, cy - 32), (cx - 255, cy - 95), (cx - 285, cy - 95)],
-                   fill=(22, 28, 44, 255), outline=(255, 214, 58, 255), width=4)
-        fd.polygon([(cx - 35, cy + 5), (cx + 75, cy + 5), (cx - 15, cy + 125), (cx - 75, cy + 125)],
-                   fill=(32, 40, 62, 255), outline=(255, 214, 58, 255), width=4)
-
-    elif scene_type == "blueprint_cutaway":
-        gd.ellipse((240//4, 460//4, 480//4, 720//4), fill=y_glow)
-        draw_gear(gd, 295, 560, 125, 95, 12, global_t * 1.8, (24, 30, 46, 255), (255, 214, 58, 255))
-        draw_gear(gd, 478, 685, 88, 65, 9, -global_t * 2.4 + 0.3, (24, 30, 46, 255), (65, 225, 255, 255))
-
-    elif scene_type == "rocket_launch_thrust":
-        cx = W // 2
-        ry = 520 + math.sin(global_t * 18.0) * 4
-        gd.ellipse(((cx - 95)//4, (ry + 110)//4, (cx + 95)//4, (ry + 360)//4), fill=(255, 130, 35, 190))
-        flame_h = 210 + math.sin(global_t * 26.0) * 35
-        fd.polygon([(cx - 46, ry + 130), (cx + 46, ry + 130), (cx, ry + 130 + flame_h)], fill=(255, 145, 35, 225))
-        fd.polygon([(cx - 24, ry + 130), (cx + 24, ry + 130), (cx, ry + 130 + flame_h * 0.65)], fill=(255, 240, 140, 245))
-        fd.polygon([(cx, ry - 165), (cx + 52, ry - 60), (cx + 52, ry + 130), (cx - 52, ry + 130), (cx - 52, ry - 60)],
-                   fill=(22, 28, 44, 255), outline=(255, 214, 58, 255), width=4)
-        fd.polygon([(cx - 52, ry + 55), (cx - 95, ry + 145), (cx - 52, ry + 130)], fill=(255, 214, 58, 255))
-        fd.polygon([(cx + 52, ry + 55), (cx + 95, ry + 145), (cx + 52, ry + 130)], fill=(255, 214, 58, 255))
-
-    elif scene_type == "bridge_suspension_load":
-        sag = math.sin(global_t * 3.0) * 14
-        pts = [(x, 380 + (1.0 - ((x - W/2)/(W/2))**2) * (270 + sag)) for x in range(0, W + 20, 20)]
-        gd.line([(p[0]/4, p[1]/4) for p in pts], fill=y_glow, width=4)
-        fd.line(pts, fill=(255, 214, 58, 245), width=6)
-        for px, py in pts[::3]:
-            if py < 725:
-                fd.line([(px, py), (px, 730)], fill=(70, 225, 255, 185), width=2)
-        draw_stylized_character(fd, W//2, 728, 0.78, y_col, 1, "explain", global_t, mouth_open, blink_y, "intense")
-
-    elif scene_type == "reactor_core_energy":
-        cx, cy = W // 2, 595
-        gd.ellipse(((cx - 175)//4, (cy - 175)//4, (cx + 175)//4, (cy + 175)//4), fill=cyan_glow)
-        for ri, col_r in ((185, (255, 214, 58, 220)), (135, (65, 230, 255, 235)), (85, (255, 85, 95, 235))):
-            fd.ellipse((cx - ri, cy - ri, cx + ri, cy + ri), outline=col_r, width=5)
-        for oi in range(6):
-            ang = global_t * 3.8 + oi * math.pi / 3
-            ox, oy = cx + math.cos(ang) * 135, cy + math.sin(ang) * 135
-            fd.ellipse((ox - 12, oy - 12, ox + 12, oy + 12), fill=(255, 245, 175, 255))
-        fd.ellipse((cx - 38, cy - 38, cx + 38, cy + 38), fill=(90, 245, 255, 255))
-
-    elif scene_type == "tunnel_boring_shield":
-        cx, cy = W // 2 + int(math.sin(global_t * 2.0) * 16), 615
-        gd.ellipse(((cx - 180)//4, (cy - 180)//4, (cx + 180)//4, (cy + 180)//4), fill=y_glow)
-        draw_gear(fd, cx, cy, 185, 148, 16, global_t * 2.2, (28, 34, 50, 255), (255, 214, 58, 255))
-        draw_gear(fd, cx, cy, 105, 80, 10, -global_t * 3.4, (18, 24, 38, 255), (70, 230, 255, 255))
-        for spk in range(8):
-            ang = global_t * 14.0 + spk * 0.8
-            fd.ellipse((cx + math.cos(ang)*175 - 5, cy + math.sin(ang)*175 - 5, cx + math.cos(ang)*175 + 5, cy + math.sin(ang)*175 + 5),
-                       fill=(255, 225, 110, 235))
-
-    elif scene_type == "hook_spotlight":
-        beam_w = 180 + math.sin(global_t * 3.0) * 14
-        fd.polygon([(W//2 - 60, 220), (W//2 + 60, 220), (W//2 + beam_w, floor_y + 20), (W//2 - beam_w, floor_y + 20)],
-                   fill=(255, 210, 65, 26))
-        gd.ellipse((W//8 - 34, 520//4, W//8 + 34, 860//4), fill=(255, 185, 25, 140))
-        z_s = 1.42 + prog * 0.14
-        draw_stylized_character(gd, W/8, (floor_y + 75)/4, 0.25*z_s, y_glow, 1, "point_up", global_t, draw_face=False)
-        y_info = draw_stylized_character(fd, W//2 - 20, floor_y + 75, z_s, y_col, 1, "point_up", global_t, mouth_open, blink_y, "intense")
-        tx, ty = y_info["hand1"][0] + 4, y_info["hand1"][1] - 28
-        for ri in range(2):
-            pr = 18 + ((global_t * 58 + ri * 40) % 80)
-            pa = int(max(0, 230 - pr * 2.7))
-            fd.ellipse((tx - pr, ty - pr, tx + pr, ty + pr), outline=(255, 215, 75, pa), width=3)
-
-    elif scene_type == "street_rain_talk":
-        for ri in range(36):
-            rx = (ri * 47 + global_t * 140) % (W + 120) - 60
-            ry = (ri * 79 + global_t * 620) % 740 + 200
-            fd.line([(rx, ry), (rx - 9, ry + 26)], fill=(150, 185, 225, 85), width=2)
-        draw_stylized_character(gd, 205/4, floor_y/4, 0.25*1.12, y_glow, 1, "explain", global_t, draw_face=False)
-        draw_stylized_character(gd, 520/4, floor_y/4, 0.25*1.12, w_glow, -1, "think", global_t, draw_face=False)
-        draw_stylized_character(fd, 205, floor_y, 1.12, y_col, 1, "explain", global_t, mouth_open, blink_y, "intense")
-        draw_stylized_character(fd, 520, floor_y, 1.12, w_col, -1, "think", global_t, 0.0, blink_w, "curious")
-
-    elif scene_type == "eye_contact_lock":
-        cy = 560
-        for side, ex in ((-1, 220), (1, 500)):
-            ew, eh = 108, 56 if not blink_y else 6
-            gd.ellipse(((ex - ew)//4, (cy - eh)//4, (ex + ew)//4, (cy + eh)//4), fill=(255, 195, 45, 155))
-            fd.ellipse((ex - ew, cy - eh, ex + ew, cy + eh), fill=(250, 248, 238, 245), outline=(255, 205, 55, 255), width=4)
-            if not blink_y:
-                px = ex + math.cos(global_t * 2.2) * 20
-                py = cy + math.sin(global_t * 2.2) * 10
-                fd.ellipse((px - 34, py - 34, px + 34, py + 34), fill=(225, 145, 20, 255))
-                fd.ellipse((px - 16, py - 16, px + 16, py + 16), fill=(12, 12, 18, 255))
-
-    elif scene_type == "mask_reveal":
-        gd.ellipse((240//4, 480//4, 480//4, 880//4), fill=(245, 45, 70, 95))
-        draw_stylized_character(gd, 310/4, floor_y/4, 0.25*1.22, w_glow, 1, "hold_mask", global_t, draw_face=False)
-        info = draw_stylized_character(fd, 310, floor_y, 1.22, (238, 242, 252, 255), 1, "hold_mask", global_t, mouth_open, blink_w, "intense")
-        mx, my = info["hand1"][0] + 22 + math.sin(prog * math.pi) * 28, info["hand1"][1] - 12
-        fd.ellipse((mx - 52, my - 52, mx + 52, my + 52), fill=(255, 218, 72, 245), outline=(255, 248, 190, 255), width=3)
-
-    elif scene_type == "mind_spark_neural":
-        draw_stylized_character(gd, 190/4, floor_y/4, 0.25*1.12, y_glow, 1, "offer", global_t, draw_face=False)
-        draw_stylized_character(gd, 525/4, floor_y/4, 0.25*1.12, cyan_glow, -1, "think", global_t, draw_face=False)
-        draw_stylized_character(fd, 190, floor_y, 1.12, y_col, 1, "offer", global_t, mouth_open, blink_y, "intense")
-        draw_stylized_character(fd, 525, floor_y, 1.12, w_col, -1, "think", global_t, 0.0, blink_w, "curious")
-
-    elif scene_type == "chess_mastermind":
-        draw_stylized_character(fd, 165, floor_y - 30, 1.05, y_col, 1, "think", global_t, mouth_open, blink_y, "intense")
-        draw_stylized_character(fd, 555, floor_y - 30, 1.05, w_col, -1, "think", global_t, 0.0, blink_w, "curious")
-        ky = 900 - math.sin(global_t * 2.6) * 16
-        draw_glowing_chess_king(fd, W // 2, ky, s=1.35, col=(255, 216, 62, 255))
-
-    elif scene_type == "puppet_strings":
-        info = draw_stylized_character(fd, W//2, floor_y, 1.16, w_col, 1, "puppet", global_t, mouth_open * 0.4, blink_w, "sad")
-        fd.line([(W//2 - 125, 335), info["hand2"]], fill=(255, 95, 105, 195), width=3)
-        fd.line([(W//2 + 125, 335), info["hand1"]], fill=(255, 95, 105, 195), width=3)
-
-    elif scene_type == "clock_tension":
-        cx, cy = W // 2, 575
-        sec_ang = math.radians(global_t * 54.0 - 90)
-        min_ang = math.radians(global_t * 9.0 - 90)
-        fd.line([(cx, cy), (cx + math.cos(min_ang) * 145, cy + math.sin(min_ang) * 145)], fill=(255, 214, 58, 220), width=7)
-        fd.line([(cx, cy), (cx + math.cos(sec_ang) * 205, cy + math.sin(sec_ang) * 205)], fill=(255, 55, 75, 245), width=4)
-        fd.ellipse((cx - 10, cy - 10, cx + 10, cy + 10), fill=(255, 225, 120, 255))
-        draw_stylized_character(gd, 200/4, floor_y/4, 0.25*1.08, y_glow, 1, "explain", global_t, draw_face=False)
-        draw_stylized_character(fd, 200, floor_y, 1.08, y_col, 1, "explain", global_t, mouth_open, blink_y, "intense")
-
-    else:
-        gd.ellipse((270//4, 410//4, 450//4, 620//4), fill=(255, 185, 35, 145))
-        z_s = 1.18 + prog * 0.12
-        draw_stylized_character(gd, W/8, floor_y/4, 0.25*z_s, y_glow, 1, "explain", global_t, draw_face=False)
-        fd.ellipse((280, floor_y - 10, 440, floor_y + 14), fill=(255, 205, 45, 58))
-        draw_stylized_character(fd, W//2, floor_y, z_s, y_col, 1, "explain", global_t, mouth_open, blink_y, "smile")
-
-    glow_low = glow_low.filter(ImageFilter.GaussianBlur(radius=10))
-    glow_hi = glow_low.resize((W, H), Image.BILINEAR)
-    comp = Image.alpha_composite(bg_img, glow_hi)
-    comp = Image.alpha_composite(comp, fg)
-
-    if impact and local_t < 0.22:
-        k = 1.0 - (local_t / 0.22)
-        flash = Image.new("RGBA", (W, H), (255, 235, 170, int(k * 75)))
-        comp = Image.alpha_composite(comp, flash)
-
-    if local_t < 0.16:
-        a = int((1.0 - local_t / 0.16) * 220)
-        comp = Image.alpha_composite(comp, Image.new("RGBA", (W, H), (0, 0, 0, a)))
-    elif (scene_dur - local_t) < 0.14:
-        a = int((1.0 - max(0.0, scene_dur - local_t) / 0.14) * 220)
-        comp = Image.alpha_composite(comp, Image.new("RGBA", (W, H), (0, 0, 0, a)))
-
-    return comp
 
 def build_karaoke_subtitles(scenes, timings):
     blocks = []
@@ -1221,19 +953,19 @@ def build_karaoke_subtitles(scenes, timings):
             blocks.append((bs, be, wlist))
     return blocks
 
-def draw_karaoke_subtitle(img, wlist, bs, be, gt, tbt_mode=False):
+def draw_documentary_subtitle(img_rgba, wlist, bs, be, gt):
     if not wlist:
         return
     u = min(0.999, max(0.0, (gt - bs) / max(0.05, be - bs)))
     active_i = int(u * len(wlist))
 
-    d = ImageDraw.Draw(img)
-    f_norm = get_font(42 if tbt_mode else 44)
-    f_pop = get_font(48 if tbt_mode else 50)
-    disp_words = [w if tbt_mode else w.upper() for w in wlist]
+    d = ImageDraw.Draw(img_rgba)
+    f_norm = get_font(42)
+    f_pop = get_font(48)
+    disp_words = [w.upper() for w in wlist]
 
     widths, heights = [], []
-    sp = 15
+    sp = 14
     for idx, w in enumerate(disp_words):
         f = f_pop if idx == active_i else f_norm
         bb = d.textbbox((0, 0), w, font=f)
@@ -1243,32 +975,33 @@ def draw_karaoke_subtitle(img, wlist, bs, be, gt, tbt_mode=False):
     max_h = max(heights) if heights else 44
 
     x0 = (W - total_w) // 2
-    y_center = (H // 2) if tbt_mode else 1062
+    y_center = 1075
 
-    pad_x, pad_y = 26, 14
+    pad_x, pad_y = 22, 12
     d.rounded_rectangle(
         (x0 - pad_x, y_center - max_h // 2 - pad_y, x0 + total_w + pad_x, y_center + max_h // 2 + pad_y),
-        radius=22, fill=(8, 10, 16, 175), outline=(255, 214, 58, 95), width=2
+        radius=16, fill=(0, 0, 0, 145)
     )
 
     cx = x0
     for idx, w in enumerate(disp_words):
         is_act = (idx == active_i)
         f = f_pop if is_act else f_norm
-        wy = y_center - heights[idx] // 2 - (4 if is_act else 0)
-        for ox, oy in ((-2,0),(2,0),(0,-2),(0,2)):
-            d.text((cx + ox, wy + oy), w, font=f, fill=(0, 0, 0, 240))
-        col = (255, 218, 60, 255) if is_act else (245, 248, 255, 255)
+        wy = y_center - heights[idx] // 2 - (3 if is_act else 0)
+        for ox, oy in ((-2,0),(2,0),(0,-2),(0,2),(2,2)):
+            d.text((cx + ox, wy + oy), w, font=f, fill=(0, 0, 0, 245))
+        col = (255, 218, 58, 255) if is_act else (255, 255, 255, 255)
         d.text((cx, wy), w, font=f, fill=col)
         cx += widths[idx] + sp
 
-def draw_progress_bar(img, progress):
-    d = ImageDraw.Draw(img)
-    d.rectangle((0, H - 10, W, H), fill=(25, 28, 38, 180))
+def draw_progress_bar(img_rgba, progress):
+    d = ImageDraw.Draw(img_rgba)
+    d.rectangle((0, H - 8, W, H), fill=(0, 0, 0, 140))
     bw = int(W * min(1.0, max(0.0, progress)))
-    d.rectangle((0, H - 10, bw, H), fill=(255, 208, 52, 245))
+    d.rectangle((0, H - 8, bw, H), fill=(255, 214, 52, 240))
 
-def render_animated_short(script_obj, visual_style, voice_style, watermark):
+def render_documentary_short(script_obj, voice_style, watermark):
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     scenes = script_obj["scenes"][:15]
     scene_auds, impact_flags = [], []
     log(f"=== STEP 2: SYNTHESIZING DEEP STUDIO HINDI VOICE + BGM ({len(scenes)} scenes) ===")
@@ -1276,45 +1009,53 @@ def render_animated_short(script_obj, visual_style, voice_style, watermark):
         aud_p = os.path.join(WORK_DIR, f"voice_{i}.wav")
         final_aud = synth_voice_scene(sc.get("narration_hindi", ""), voice_style, aud_p, scene_idx=i)
         scene_auds.append(final_aud)
-        impact_flags.append(bool(sc.get("impact_sfx", i in (1, 5, 9, len(scenes)))))
+        impact_flags.append(bool(sc.get("impact_sfx", i in (1, 5, 8, len(scenes)))))
 
     mix_wav = os.path.join(WORK_DIR, "master_audio.wav")
     timings, total_dur, lip_env = build_cinematic_audio(scene_auds, impact_flags, mix_wav)
     subs = build_karaoke_subtitles(scenes, timings)
     log(f"Master Audio + BGM ready: {total_dur:.1f}s ({len(lip_env)} frames)")
 
-    tbt_mode = (visual_style == "stickman_tbt_cinema")
-    title_layer = make_glow_title_layer(script_obj.get("top_title", ""), tbt_mode=tbt_mode)
-    tbt_mask = make_tbt_frame_mask() if tbt_mode else None
+    log(f"=== STEP 3: GENERATING GOOGLE AI VEO / PHOTOREALISTIC DOCUMENTARY SHOTS ({len(scenes)*2} shots) ===")
+    shot_timeline = []
+    shot_counter = 0
+    for idx, (sc, (t0, t1, dur)) in enumerate(zip(scenes, timings)):
+        mid = t0 + dur * 0.5
+        p1 = str(sc.get("shot_1_prompt") or f"Vertical 9:16 realistic documentary video of {script_obj.get('topic_slug', 'mega engineering machine')}, 35mm DSLR, natural daylight, no text")
+        p2 = str(sc.get("shot_2_prompt") or f"Vertical 9:16 macro close-up documentary video of engineering mechanism in {script_obj.get('topic_slug', 'mega machine')}, sharp detail, no text")
+        q1 = str(sc.get("stock_query_1") or script_obj.get("topic_slug", "engineering machine"))
+        q2 = str(sc.get("stock_query_2") or q1)
 
+        for sub_idx, (sub_t0, sub_t1, prm, sq) in enumerate(((t0, mid, p1, q1), (mid, t1, p2, q2))):
+            shot_counter += 1
+            vis = fetch_shot_visual(prm, sq, shot_counter, api_key, allow_veo=(sub_idx == 0))
+            log(f"  -> Shot {shot_counter:02d} ({sub_t1-sub_t0:.1f}s) [{vis['source']}]")
+            n_sub_frames = max(1, int(math.ceil((sub_t1 - sub_t0) * FPS)) + 2)
+            vframes = decode_video_clip_frames(vis["data"], n_sub_frames) if vis["type"] == "video" else None
+            shot_timeline.append({
+                "t0": sub_t0,
+                "t1": sub_t1,
+                "dur": max(0.2, sub_t1 - sub_t0),
+                "type": "video" if vframes else "image",
+                "vframes": vframes,
+                "image": vis["data"] if vis["type"] == "image" else make_emergency_blueprint_photo(),
+                "move": CAMERA_MOVES[(shot_counter - 1) % len(CAMERA_MOVES)],
+            })
+
+    vignette = make_documentary_vignette()
     wm_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if watermark.strip():
-        wf = get_font(26, serif=tbt_mode)
+        wf = get_font(24)
         wd = ImageDraw.Draw(wm_layer)
         wtxt = watermark.strip()
-        wbb = wd.textbbox((0, 0), wtxt, font=wf)
-        wd.text(((W - (wbb[2] - wbb[0])) // 2, 1085 if tbt_mode else 1175), wtxt, font=wf, fill=(175, 182, 200, 175))
+        for ox, oy in ((-1,0),(1,0),(0,-1),(0,1)):
+            wd.text((28 + ox, 34 + oy), wtxt, font=wf, fill=(0, 0, 0, 175))
+        wd.text((28, 34), wtxt, font=wf, fill=(245, 245, 250, 200))
 
-    scene_types, badges = [], []
-    for idx, sc in enumerate(scenes):
-        st = str(sc.get("scene_type", "")).strip().lower()
-        if st not in ALL_SCENE_TYPES:
-            st = ENG_SCENE_TYPES[idx % len(ENG_SCENE_TYPES)]
-        if st in scene_types:
-            for cand in ENG_SCENE_TYPES + PSYCH_SCENE_TYPES:
-                if cand not in scene_types:
-                    st = cand
-                    break
-        scene_types.append(st)
-        badges.append(str(sc.get("badge_text", "")).strip())
-
-    log(f"=== STEP 3: RENDERING 24FPS CINEMATIC ANIMATION ({visual_style}) ===")
-    log(f"Scenes: {' -> '.join(scene_types)}")
-
-    bg_cache = {st: make_scene_backdrop(st) for st in set(scene_types)}
-    slug = re.sub(r"[^a-zA-Z0-9]+", "_", script_obj.get("topic_slug", "ai_anim")).strip("_")[:32] or "ai_anim"
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", script_obj.get("topic_slug", "doc_reel")).strip("_")[:32] or "doc_reel"
     out_mp4 = os.path.join(OUT_DIR, f"{slug}.mp4")
 
+    log(f"=== STEP 4: RENDERING 24FPS REALISTIC DOCUMENTARY REEL -> {out_mp4} ===")
     cmd = [
         "ffmpeg", "-y", "-v", "error",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
@@ -1328,44 +1069,49 @@ def render_animated_short(script_obj, visual_style, voice_style, watermark):
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
     n_frames = len(lip_env)
+    shot_ptr = 0
     sub_ptr = 0
     t_start = time.time()
 
     for fidx in range(n_frames):
         gt = fidx / FPS
-        s_idx = len(timings) - 1
-        for i, (t0, t1, _) in enumerate(timings):
-            if gt < t1:
-                s_idx = i
-                break
-        t0, t1, sdur = timings[s_idx]
-        st = scene_types[s_idx]
-        lt = max(0.0, gt - t0)
+        while shot_ptr < len(shot_timeline) - 1 and gt >= shot_timeline[shot_ptr]["t1"]:
+            shot_ptr += 1
+        sh = shot_timeline[shot_ptr]
+        lt = max(0.0, gt - sh["t0"])
+        u = min(1.0, lt / sh["dur"])
 
-        frame = render_scene_frame(bg_cache[st], st, lt, sdur, lip_env[fidx], gt, impact=impact_flags[s_idx], tbt_mode=tbt_mode)
-        if tbt_mask is not None:
-            frame = Image.alpha_composite(frame, tbt_mask)
-        frame = Image.alpha_composite(frame, title_layer)
-        draw_neon_badge(frame, badges[s_idx], lt, tbt_mode=tbt_mode)
+        if sh["type"] == "video" and sh["vframes"]:
+            vi = min(len(sh["vframes"]) - 1, int(lt * FPS))
+            base_rgb = sh["vframes"][vi]
+        else:
+            base_rgb = render_ken_burns_frame(sh["image"], u, sh["move"])
+
+        frame = base_rgb.convert("RGBA")
+        if lt < 0.10:
+            a = int((1.0 - lt / 0.10) * 140)
+            frame = Image.alpha_composite(frame, Image.new("RGBA", (W, H), (0, 0, 0, a)))
+
+        frame = Image.alpha_composite(frame, vignette)
         frame = Image.alpha_composite(frame, wm_layer)
 
         while sub_ptr < len(subs) and gt >= subs[sub_ptr][1]:
             sub_ptr += 1
         if sub_ptr < len(subs) and subs[sub_ptr][0] <= gt < subs[sub_ptr][1]:
             bs, be, wlist = subs[sub_ptr]
-            draw_karaoke_subtitle(frame, wlist, bs, be, gt, tbt_mode=tbt_mode)
+            draw_documentary_subtitle(frame, wlist, bs, be, gt)
 
         draw_progress_bar(frame, gt / max(0.1, total_dur))
         proc.stdin.write(frame.convert("RGB").tobytes())
         if fidx > 0 and fidx % (FPS * 10) == 0:
-            log(f"  -> Animated {gt:.0f}s / {total_dur:.0f}s ({time.time() - t_start:.1f}s elapsed)")
+            log(f"  -> Rendered {gt:.0f}s / {total_dur:.0f}s ({time.time() - t_start:.1f}s elapsed)")
 
     proc.stdin.close()
     rc = proc.wait()
     if rc != 0:
-        raise RuntimeError(f"FFmpeg animation encode failed (exit {rc})")
+        raise RuntimeError(f"FFmpeg encode failed (exit {rc})")
 
-    log(f"=== FINAL CINEMATIC REEL READY: {out_mp4} ({os.path.getsize(out_mp4)/(1024*1024):.1f} MB, {total_dur:.1f}s) ===")
+    log(f"=== FINAL REALISTIC DOCUMENTARY REEL READY: {out_mp4} ({os.path.getsize(out_mp4)/(1024*1024):.1f} MB, {total_dur:.1f}s) ===")
     return out_mp4
 
 # ================= BEST VIRAL TIME SCHEDULER (IST) =================
@@ -1492,21 +1238,35 @@ def upload_to_youtube(mp4_path, yt_title, ig_caption, hashtags, privacy="public"
 
 def host_temp_public_mp4(mp4_path):
     hosts = [
-        ("tmpfiles", "https://tmpfiles.org/api/v1/upload", {}, "file"),
+        ("catbox", "https://catbox.moe/user/api.php", {"reqtype": "fileupload"}, "fileToUpload"),
         ("litterbox", "https://litterbox.catbox.moe/resources/internals/api.php", {"reqtype": "fileupload", "time": "1h"}, "fileToUpload"),
+        ("uguu", "https://uguu.se/upload", {}, "files[]"),
+        ("0x0", "https://0x0.st", {}, "file"),
+        ("tmpfiles", "https://tmpfiles.org/api/v1/upload", {}, "file"),
     ]
     for name, url, data, field in hosts:
         try:
             with open(mp4_path, "rb") as fh:
-                r = requests.post(url, data=data, files={field: (os.path.basename(mp4_path), fh, "video/mp4")}, timeout=180)
-            if name == "tmpfiles" and r.status_code == 200:
+                r = requests.post(url, headers=UA_HEADERS, data=data, files={field: (os.path.basename(mp4_path), fh, "video/mp4")}, timeout=180)
+            txt = (r.text or "").strip()
+            if name in ("catbox", "litterbox", "0x0") and r.status_code == 200 and txt.startswith("https://"):
+                log(f"  -> Temp host ({name}) OK: {txt}")
+                return txt
+            if name == "uguu" and r.status_code == 200 and txt.startswith("{"):
+                files_arr = r.json().get("files", [])
+                if files_arr and files_arr[0].get("url"):
+                    u = files_arr[0]["url"].replace("\\/", "/")
+                    log(f"  -> Temp host ({name}) OK: {u}")
+                    return u
+            if name == "tmpfiles" and r.status_code == 200 and txt.startswith("{"):
                 raw_u = r.json().get("data", {}).get("url", "")
                 if raw_u:
-                    return raw_u.replace("http://", "https://").replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
-            if name == "litterbox" and r.status_code == 200 and r.text.strip().startswith("https://"):
-                return r.text.strip()
+                    u = raw_u.replace("http://", "https://").replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
+                    log(f"  -> Temp host ({name}) OK: {u}")
+                    return u
+            log(f"  -> Temp host ({name}) HTTP {r.status_code}: {txt[:120]}")
         except Exception as e:
-            log(f"  -> Temp host ({name}) note: {e}")
+            log(f"  -> Temp host ({name}) note: {str(e)[:120]}")
     return None
 
 def upload_to_instagram(mp4_path, ig_caption, hashtags):
@@ -1526,26 +1286,34 @@ def upload_to_instagram(mp4_path, ig_caption, hashtags):
         data={"media_type": "REELS", "upload_type": "resumable", "caption": cap, "share_to_feed": "true", "access_token": token},
         timeout=60,
     )
-    if cr.status_code == 200 and "id" in cr.json() and cr.json().get("uri"):
-        cid = cr.json()["id"]
+    cr_txt = (cr.text or "")[:300]
+    if cr.status_code == 200 and cr_txt.startswith("{") and "id" in cr.json():
+        cj = cr.json()
+        cid = cj["id"]
+        up_uri = cj.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v22.0/{cid}"
         log(f"  -> Instagram resumable container ({cid}). Uploading {fsize/(1024*1024):.1f} MB directly to Meta...")
         with open(mp4_path, "rb") as fh:
             ur = requests.post(
-                cr.json()["uri"],
+                up_uri,
                 headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(fsize), "Content-Type": "application/octet-stream"},
                 data=fh,
-                timeout=180,
+                timeout=240,
             )
         if ur.status_code != 200:
-            log(f"  -> Direct Meta binary upload note ({ur.status_code}): {ur.text[:220]}")
+            log(f"  -> Direct Meta binary upload note ({ur.status_code}): {(ur.text or '')[:220]}")
             cid = None
         else:
             log("  -> Direct Meta upload complete! Processing Reel...")
+    else:
+        log(f"  -> Instagram resumable init note ({cr.status_code}): {cr_txt}")
+        if any(k in cr_txt.lower() for k in ("oauthexception", "expired", "invalid oauth", "session has expired", "error validating access token")):
+            log("  -> INSTAGRAM AUTH ERROR: IG_ACCESS_TOKEN expired/invalid! Meta Explorer madhun navin token update kara.")
+            return False
 
     if not cid:
         pub_url = host_temp_public_mp4(mp4_path)
         if not pub_url:
-            log("  -> INSTAGRAM ERROR: Temp hosting failed.")
+            log("  -> INSTAGRAM ERROR: All temp hosts failed.")
             return False
         cr2 = requests.post(
             f"{host}/{ig_id}/media",
@@ -1559,7 +1327,7 @@ def upload_to_instagram(mp4_path, ig_caption, hashtags):
         log(f"  -> Instagram URL container ({cid}). Processing...")
 
     status = "IN_PROGRESS"
-    for _ in range(50):
+    for _ in range(55):
         time.sleep(6)
         sr = requests.get(f"{host}/{cid}", params={"fields": "status_code,status", "access_token": token}, timeout=30)
         if sr.status_code == 200:
@@ -1585,7 +1353,7 @@ def handle_auto_upload(mp4_path, script_obj, mode, upload_time_mode):
     if mode == "off":
         return
     target_ist, slot_desc = get_target_viral_time_ist(upload_time_mode)
-    log(f"=== STEP 4: UPLOAD PLAN -> {slot_desc} ===")
+    log(f"=== STEP 5: UPLOAD PLAN -> {slot_desc} ===")
     want_yt = mode in ("youtube_public", "youtube_unlisted", "both_public", "both_yt_unlisted")
     want_ig = mode in ("instagram", "both_public", "both_yt_unlisted")
     yt_priv = "unlisted" if "unlisted" in mode else "public"
@@ -1608,7 +1376,6 @@ def handle_auto_upload(mp4_path, script_obj, mode, upload_time_mode):
 def main():
     is_sched = (os.environ.get("GITHUB_EVENT_NAME", "").strip() == "schedule")
     niche = (os.environ.get("NICHE", "") or "viral_engineering_hindi").strip().lower()
-    visual_style = (os.environ.get("VISUAL_STYLE", "") or "stickman_glow_animation").strip().lower()
     custom_topic = os.environ.get("CUSTOM_TOPIC", "").strip()
     voice_style = (os.environ.get("VOICE_STYLE", "") or "male_deep_viral").strip().lower()
     watermark = os.environ.get("WATERMARK", "").strip()
@@ -1621,7 +1388,7 @@ def main():
 
     hist = load_history()
     script_obj = generate_viral_script(niche, custom_topic, hist.get("topics", []), target_sec=target_sec)
-    out_mp4 = render_animated_short(script_obj, visual_style, voice_style, watermark)
+    out_mp4 = render_documentary_short(script_obj, voice_style, watermark)
     handle_auto_upload(out_mp4, script_obj, upload_mode, upload_time_mode)
 
     slug = str(script_obj.get("topic_slug", "")).strip()
@@ -1630,7 +1397,7 @@ def main():
         save_history(hist)
         log(f"Saved '{slug}' to {HISTORY_FILE} (never repeats!).")
 
-    log("=== 100% CINEMATIC AI ANIMATED AUTO-PILOT COMPLETE! ===")
+    log("=== 100% GOOGLE AI VEO & DOCUMENTARY AUTO-PILOT COMPLETE! ===")
 
 if __name__ == "__main__":
     main()
