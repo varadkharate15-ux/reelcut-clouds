@@ -31,24 +31,50 @@ NICHE_PROFILES = {
         "prompt_focus": "Mind-blowing real-world mega-engineering paradoxes in Trains & Indian Railways (25,000V OHE, wheels, couplings, brakes, tunnels), Airplanes & Helicopters (jet engines at 2,000°C, cabin pressure, wings, landing gear), Giant Ships & Submarines (deep-sea pressure, propellers, ballast), High-Voltage Transformers & Power Grids (4,00,000V live lines, substations), and Mega Dams.",
         "tags": "#shorts #engineering #science #hindifacts #technology #reels",
         "tone": "enthusiastic, curious friend revealing mind-blowing real engineering secrets in crisp conversational Hindi",
+        "fallback_queries": [
+            "hydroelectric dam spillway water",
+            "electric locomotive train pantograph",
+            "jet engine aircraft turbine blades",
+            "high voltage electricity transmission tower",
+            "cargo container ship ocean",
+            "submarine naval shipyard",
+            "industrial turbine generator power plant",
+            "suspension bridge steel cables",
+        ],
     },
     "dark_psychology_hindi": {
         "label": "Dark Psychology & Mind Tricks (Hindi)",
         "prompt_focus": "Jaw-dropping Hindi dark psychology tricks: spotting fake friends, reading body language, triangle gaze, silent dominance, manipulation defense, or making someone miss you.",
         "tags": "#shorts #psychology #darkpsychology #mindfacts #reels",
         "tone": "cinematic, suspenseful, sharp conversational Hindi",
+        "fallback_queries": [
+            "chess pieces dark dramatic",
+            "city street night rain neon",
+            "person silhouette window shadow",
+            "clock antique dark moody",
+        ],
     },
     "human_mind_facts_hindi": {
         "label": "Relatable Human Brain & Daily Psychology (Hindi)",
         "prompt_focus": "Addictive everyday brain mysteries: why we laugh in serious moments, why 3 AM thoughts hit harder, deja vu secrets, or why people mirror body language.",
         "tags": "#shorts #mindfacts #psychologyfacts #hindifacts #viral",
         "tone": "curious, relatable, crystal-clear conversational Hindi",
+        "fallback_queries": [
+            "human brain neurons science",
+            "night city lights reflection",
+            "person thinking coffee window",
+        ],
     },
     "scary_mysteries_hindi": {
         "label": "Creepy Science & Unsolved Mysteries (Hindi)",
         "prompt_focus": "Chilling real scientific experiments, eerie engineering glitches, deep-sea mysteries, or dark true mysteries.",
         "tags": "#shorts #mystery #science #hindifacts #viral",
         "tone": "goosebumps-inducing, intense thriller storytelling",
+        "fallback_queries": [
+            "deep ocean underwater dark",
+            "abandoned industrial factory dark",
+            "storm lightning dark sky",
+        ],
     },
 }
 
@@ -65,6 +91,10 @@ _YT_ACCESS_TOKEN = None
 _FONT_CACHE = {}
 _USED_MEDIA_URLS = set()
 
+WIKI_HEADERS = {
+    "User-Agent": "MachineCodeDocumentaryBot/1.0 (https://github.com/varadkharate15-ux/reelcut-clouds; bot@machinecode.hq) python-requests/2.31",
+    "Accept": "application/json",
+}
 UA_HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36"
 }
@@ -104,6 +134,63 @@ def get_font(size, serif=False):
     f = ImageFont.load_default()
     _FONT_CACHE[key] = f
     return f
+
+_DEV_CONS = {
+    "क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"ng","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"ny",
+    "ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n","त":"t","थ":"th","द":"d","ध":"dh","न":"n",
+    "प":"p","फ":"ph","ब":"b","भ":"bh","म":"m","य":"y","र":"r","ल":"l","व":"v","श":"sh",
+    "ष":"sh","स":"s","ह":"h","क़":"q","ख़":"kh","ग़":"gh","ज़":"z","ड़":"r","ढ़":"rh","फ़":"f",
+}
+_DEV_VOW = {
+    "अ":"a","आ":"aa","इ":"i","ई":"ee","उ":"u","ऊ":"oo","ऋ":"ri","ए":"e","ऐ":"ai","ओ":"o","औ":"au",
+    "ऑ":"o","ॲ":"a",
+}
+_DEV_MATRA = {
+    "ा":"a","ि":"i","ी":"ee","ु":"u","ू":"oo","ृ":"ri","े":"e","ै":"ai","ो":"o","ौ":"au",
+    "ॉ":"o","ॅ":"a","ं":"n","ँ":"n","ः":"h","्":"",
+}
+_DEV_DIGITS = str.maketrans("०१२३४५६७८९।", "0123456789.")
+
+def sanitize_hinglish_subtitle(text):
+    if not text:
+        return ""
+    s = str(text).translate(_DEV_DIGITS)
+    out = []
+    i = 0
+    n = len(s)
+    while i < n:
+        ch = s[i]
+        if ch in _DEV_CONS:
+            base = _DEV_CONS[ch]
+            nxt = s[i + 1] if i + 1 < n else ""
+            if nxt in _DEV_MATRA:
+                out.append(base + _DEV_MATRA[nxt])
+                i += 2
+            elif nxt == "़" and (ch + nxt) in _DEV_CONS:
+                base2 = _DEV_CONS[ch + nxt]
+                nxt2 = s[i + 2] if i + 2 < n else ""
+                if nxt2 in _DEV_MATRA:
+                    out.append(base2 + _DEV_MATRA[nxt2])
+                    i += 3
+                else:
+                    out.append(base2 + ("a" if nxt2 in _DEV_CONS else ""))
+                    i += 2
+            else:
+                out.append(base + ("a" if nxt in _DEV_CONS else ""))
+                i += 1
+        elif ch in _DEV_VOW:
+            out.append(_DEV_VOW[ch])
+            i += 1
+        elif ch in _DEV_MATRA:
+            out.append(_DEV_MATRA[ch])
+            i += 1
+        elif 32 <= ord(ch) <= 126:
+            out.append(ch)
+            i += 1
+        else:
+            out.append(" ")
+            i += 1
+    return re.sub(r"\s+", " ", "".join(out)).strip()
 
 # ================= STEP 1: GOOGLE AI MODEL DISCOVERY (TEXT + TTS + VEO + IMAGE) =================
 
@@ -171,9 +258,9 @@ def discover_gemini_models(api_key):
     if _CACHED_TTS_MODELS:
         log(f"Gemini TTS Models: {_CACHED_TTS_MODELS}")
     if _CACHED_VEO_MODELS:
-        log(f"Google AI Veo Video Models Found: {_CACHED_VEO_MODELS}")
+        log(f"Google AI Veo Models: {_CACHED_VEO_MODELS}")
     if _CACHED_IMAGE_MODELS or _CACHED_IMAGEN_MODELS:
-        log(f"Google AI Image Models Found: {_CACHED_IMAGE_MODELS + _CACHED_IMAGEN_MODELS}")
+        log(f"Google AI Image Models: {_CACHED_IMAGE_MODELS + _CACHED_IMAGEN_MODELS}")
     return _CACHED_TEXT_MODELS
 
 def generate_viral_script(niche_key, custom_topic, past_topics, target_sec=120):
@@ -185,10 +272,10 @@ def generate_viral_script(niche_key, custom_topic, past_topics, target_sec=120):
     avoid_list = ", ".join(past_topics[-25:]) if past_topics else "None"
     is_eng = (niche_key == "viral_engineering_hindi")
 
-    num_scenes = max(8, min(12, int(round(target_sec / 12.0))))
-    total_words_min = int(target_sec * 2.65)
-    total_words_max = int(target_sec * 2.95)
-    words_per_scene = max(24, int(round((total_words_min + total_words_max) / (2.0 * num_scenes))))
+    num_scenes = max(8, min(11, int(round(target_sec / 12.0))))
+    total_words_min = int(target_sec * 2.35)
+    total_words_max = int(target_sec * 2.60)
+    words_per_scene = max(22, int(round((total_words_min + total_words_max) / (2.0 * num_scenes))))
 
     if is_eng:
         topic_rule = f'Use this exact engineering topic: "{custom_topic}"' if custom_topic else (
@@ -198,20 +285,19 @@ def generate_viral_script(niche_key, custom_topic, past_topics, target_sec=120):
             "it should melt, explode, sink, or snap—yet real engineering saves it!"
         )
         arch_rules = f"""STRICT 2-MINUTE ({target_sec} SECONDS) 8-BEAT VIRAL ENGINEERING STORYTELLING RULES:
-1. Write EXACTLY {num_scenes} fast, gripping scenes so the total spoken narration is **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!). Every scene must have 2 punchy, suspense-packed spoken sentences!
+1. Write EXACTLY {num_scenes} fast, gripping scenes so the total spoken narration is **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!).
 2. Scene 1 (BEAT 1 - Extreme Paradox Hook): Start immediately with `"सोचो यार..."` or `"क्या आपने कभी गौर किया है यार..."` + concrete extreme numbers + `"सीधा साइंस तो यही कहेगा कि..."` + impossible question.
-3. Scene 2 (BEAT 2 - Myth Buster & Failure Chain): Destroy the obvious wrong guess (`"बहुत से लोग सोचते हैं कि... पर यकीन मानो..."` with exact step-by-step disaster in seconds/minutes).
+3. Scene 2 (BEAT 2 - Myth Buster & Failure Chain): Destroy the obvious wrong guess (`"बहुत से लोग सोचते हैं कि... पर यकीन मानो..."` with exact disaster in seconds/minutes).
 4. Scenes 3-4 (BEAT 3 & 4 - Real Villain + Secret Weapon): Name the real physics danger (`"यहां का असली विलेन है..."`) and dramatically reveal the 100% authentic real-world engineering system/part!
-5. Scenes 5-7 (BEAT 5 - Desi Everyday Analogy + Step-by-Step Mechanism): Explain how it works using a relatable Indian everyday object (`"यह सिस्टम आखिर काम कैसे करता है जानते हो? ठीक जैसे..."` -> `"ठीक इसी तरह..."`), walking through the exact mechanical steps clearly.
-6. Scene 8 (BEAT 6 - Secondary "Maut Ka Twist"): Drop a deadlier what-if edge case (`"लेकिन यहीं पर छुपा है सबसे खतरनाक मौत का ट्विस्ट... मान लो अगर..."`) with high-stakes tension.
+5. Scenes 5-7 (BEAT 5 - Desi Everyday Analogy + Step-by-Step Mechanism): Explain how it works using a relatable Indian everyday object (`"यह सिस्टम आखिर काम कैसे करता है जानते हो? ठीक जैसे..."` -> `"ठीक इसी तरह..."`).
+6. Scene 8 (BEAT 6 - Secondary "Maut Ka Twist"): Drop a deadlier what-if edge case (`"लेकिन यहीं पर छुपा है सबसे खतरनाक मौत का ट्विस्ट... मान लो अगर..."`).
 7. Scene 9 (BEAT 7 - Backup Failsafe): Reveal the real secondary safety mechanism with crisp numbers (`"1 मिलीसेकंड में"`, `"बिना बिजली के अपने वजन से"`).
-8. Scene 10 (BEAT 8 - Awe-Inspiring Payoff & CTA): Tie both engineering marvels together in 1 punchy line + `"ऐसी ही रोमांचक इंजीनियरिंग जानने के लिए सब्सक्राइब ज़रूर करें!"`.
-9. Use natural conversational Hindi with familiar English technical terms written cleanly in Devanagari (`प्रेशर`, `सेंसर`, `इंजन`, `वोल्टेज`, `ब्रेक`, `टर्बाइन`) — NEVER archaic Sanskritized Hindi."""
-        visual_rules = """REAL-FOOTAGE VIDEO & DOCUMENTARY SHOT RULES (FOR GOOGLE AI VEO & PHOTOREALISTIC IMAGES):
-For EVERY scene, provide TWO distinct live-action documentary motion shots ("shot_1_prompt" and "shot_2_prompt"):
-- Describe real continuous physical action and camera movement (e.g., slow tracking shot along a speeding wet Indian electric locomotive roof, raindrops splashing off ceramic insulators, jet turbine fan blades spinning fast with heat shimmer, engineer in yellow hard hat and reflective vest inspecting steel valves).
-- ALWAYS specify vertical 9:16 real documentary 35mm footage, natural daylight/overcast lighting, ultra-sharp realism, NO text, NO labels, NO watermarks, NO cartoon or stickman style.
-- Also provide "stock_query_1" and "stock_query_2": concise 2-4 word real-world search terms as fallback."""
+8. Scene 10 (BEAT 8 - Payoff & CTA): Tie both engineering marvels together in 1 punchy line + `"ऐसी ही रोमांचक इंजीनियरिंग जानने के लिए सब्सक्राइब ज़रूर करें!"`.
+9. CRITICAL SUBTITLE RULE: Write "subtitle_hinglish" strictly in **ASCII English/Roman letters ONLY** (A-Z, 0-9, spaces, basic punctuation) — NEVER put ANY Devanagari Hindi characters or emojis inside "subtitle_hinglish"!"""
+        visual_rules = """REAL DOCUMENTARY PHOTO & VIDEO SHOT RULES:
+For EVERY scene, provide TWO distinct real-world visual prompts ("shot_1_prompt", "shot_2_prompt") AND TWO clean Wikipedia/Wikimedia/Pexels English search queries ("stock_query_1", "stock_query_2"):
+- "stock_query_1" and "stock_query_2" MUST be crisp 2-3 word real encyclopedic engineering nouns that have real DSLR photographs on Wikipedia/Wikimedia/Pexels (e.g., "Tainter radial gate", "Hoover Dam spillway", "Indian electric locomotive", "Railway pantograph wire", "Turbofan jet engine", "High voltage insulator", "Nuclear submarine hull", "Hydroelectric turbine rotor"). Use DIFFERENT queries across all scenes so every shot shows a fresh real photograph!
+- "shot_1_prompt" and "shot_2_prompt": vivid vertical 9:16 real 35mm documentary photography descriptions (real steel, water, sparks, engineer in yellow hard hat, macro component close-up, NO text, NO cartoon)."""
         example_json = """{
   "topic_slug": "Train 25000V Wire Rain Mystery",
   "yt_title": "तेज़ बारिश में 25,000V तार से Train में करंट क्यों नहीं फैलता? ⚡ #shorts",
@@ -219,12 +305,12 @@ For EVERY scene, provide TWO distinct live-action documentary motion shots ("sho
   "hashtags": "#shorts #engineering #indianrailways #science #hindifacts",
   "scenes": [
     {
-      "narration_hindi": "सोचो यार, मूसलाधार बारिश हो रही है और एक लोहे की ट्रेन के ठीक सिर के ऊपर 25,000 वोल्ट का खुला तार छू रहा है। सीधा साइंस तो यही कहेगा कि पानी से करंट फैलकर पूरी ट्रेन को राख बना देगा, पर अंदर बैठे यात्रियों को झटका लगता क्यों नहीं?",
-      "subtitle_hinglish": "Tez baarish me 25,000V khule taar se Train me current kyun nahi lagta?",
-      "shot_1_prompt": "Vertical 9:16 real documentary video footage, smooth tracking shot alongside a wet blue Indian Railways electric locomotive roof in heavy monsoon rain, metallic diamond pantograph gliding along the 25,000V overhead copper wire with faint blue sparks, Indian engineer in yellow hard hat and neon safety vest observing from maintenance platform, realistic 35mm DSLR footage, natural overcast daylight, no text",
-      "shot_2_prompt": "Vertical 9:16 extreme macro documentary video shot of heavy monsoon rainwater droplets falling off a ribbed brown porcelain high-voltage insulator on a railway roof, droplets breaking apart mid-air without forming a continuous stream, blurred green trees behind, sharp realistic 35mm lens, no text",
-      "stock_query_1": "Indian Railways electric locomotive pantograph",
-      "stock_query_2": "ceramic insulator high voltage railway",
+      "narration_hindi": "सोचो यार, मूसलाधार बारिश हो रही है और एक लोहे की ट्रेन के ठीक ऊपर 25,000 वोल्ट का खुला तार छू रहा है। सीधा साइंस तो यही कहेगा कि पानी से करंट फैल जाएगा, पर यात्रियों को झटका लगता क्यों नहीं?",
+      "subtitle_hinglish": "Socho yaar, tez baarish me 25,000V taar se Train me current kyun nahi failta?",
+      "shot_1_prompt": "Vertical 9:16 real documentary photograph of a wet blue Indian Railways electric locomotive roof in heavy rain, metallic pantograph touching overhead copper wire, realistic 35mm DSLR footage, no text",
+      "shot_2_prompt": "Vertical 9:16 macro documentary close-up photograph of ceramic ribbed high voltage insulator on train roof with rain droplets, sharp 35mm photography, no text",
+      "stock_query_1": "WAP-7 electric locomotive",
+      "stock_query_2": "railway pantograph insulator",
       "impact_sfx": true
     }
   ]
@@ -232,12 +318,12 @@ For EVERY scene, provide TWO distinct live-action documentary motion shots ("sho
     else:
         topic_rule = f'Use this exact topic: "{custom_topic}"' if custom_topic else f"Invent 1 FRESH, ultra-viral, curiosity-packed topic in this niche: {prof['prompt_focus']}"
         arch_rules = f"""STRICT 2-MINUTE ({target_sec} SECONDS) VIRAL STORYBOARD RULES:
-1. Write EXACTLY {num_scenes} fast, gripping scenes totaling **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!).
+1. Write EXACTLY {num_scenes} fast, gripping scenes totaling **{total_words_min} to {total_words_max} Hindi words**.
 2. Scene 1: MASSIVE PATTERN-INTERRUPT HOOK.
-3. Middle Scenes: Deep real-life examples and psychological breakdowns in natural spoken Hindi.
-4. Final Scene: Jaw-dropping twist + crisp subscribe CTA."""
-        visual_rules = """REALISTIC CINEMATIC VIDEO SHOT RULES (NO CARTOONS):
-For EVERY scene, provide "shot_1_prompt" and "shot_2_prompt" describing realistic 9:16 live-action cinematic video shots (real people, subtle motion, dramatic lighting, shallow depth of field, 35mm camera, no text) plus "stock_query_1" and "stock_query_2"."""
+3. Middle Scenes: Deep real-life examples in natural spoken Hindi.
+4. Final Scene: Jaw-dropping twist + subscribe CTA.
+5. Write "subtitle_hinglish" strictly in ASCII English/Roman letters ONLY (zero Devanagari, zero emojis)."""
+        visual_rules = """For EVERY scene, provide "shot_1_prompt", "shot_2_prompt" (realistic 9:16 cinematic film stills, no text) plus crisp 2-3 word "stock_query_1", "stock_query_2"."""
         example_json = """{
   "topic_slug": "Spot Fake Friends In 5 Seconds",
   "yt_title": "Nakli dost ko 5 second me aise pehchano 😱 #shorts",
@@ -247,10 +333,10 @@ For EVERY scene, provide "shot_1_prompt" and "shot_2_prompt" describing realisti
     {
       "narration_hindi": "अगर कोई तुम्हारे सामने हमेशा मीठा बनता है, तो उसका असली चेहरा पाँच सेकंड में कैसे पकड़ना है आज ध्यान से समझो।",
       "subtitle_hinglish": "Agar koi samne hamesha meetha banta hai toh asli chehra 5 second me dekho",
-      "shot_1_prompt": "Vertical 9:16 cinematic live-action video shot, slow push-in on a young Indian man in a dimly lit cafe watching someone across the table with sharp observant eyes, warm ambient bokeh, realistic 35mm footage, no text",
-      "shot_2_prompt": "Vertical 9:16 realistic close-up video shot of subtle tense eye contact and a fading fake smile under rainy cafe window light, cinematic color grading, realistic 35mm lens, no text",
-      "stock_query_1": "man thinking night cafe moody",
-      "stock_query_2": "eyes close up dramatic lighting",
+      "shot_1_prompt": "Vertical 9:16 cinematic moody documentary photo of a young man in a dimly lit cafe observing someone across the table, realistic 35mm photography, no text",
+      "shot_2_prompt": "Vertical 9:16 realistic close-up photo of dramatic eye contact under warm cafe lighting, 35mm lens, no text",
+      "stock_query_1": "night cafe moody",
+      "stock_query_2": "chess strategy dark",
       "impact_sfx": true
     }
   ]
@@ -601,7 +687,7 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
 
     return timings, total_dur, lip_env
 
-# ================= STEP 3: GOOGLE AI VEO VIDEO + PHOTOREALISTIC DOCUMENTARY ENGINE =================
+# ================= STEP 3: GUARANTEED REAL PHOTO & VIDEO DOCUMENTARY ENGINE =================
 
 def prepare_vertical_canvas(img_rgb, target_w=900, target_h=1600):
     img = img_rgb.convert("RGB")
@@ -625,28 +711,19 @@ def try_google_ai_veo_video(prompt_en, out_mp4, api_key):
     for m in _CACHED_VEO_MODELS:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:predictLongRunning"
-            body = {
-                "instances": [{"prompt": prompt_en}],
-                "parameters": {"aspectRatio": "9:16"},
-            }
+            body = {"instances": [{"prompt": prompt_en}], "parameters": {"aspectRatio": "9:16"}}
             r = requests.post(url, headers=headers, json=body, timeout=45)
-            if r.status_code in (401, 402, 403):
-                log(f"  -> Google AI Veo ({m}) HTTP {r.status_code} (Billing/Paid tier needed on GEMINI_API_KEY). Switching smoothly to Photorealistic Images!")
-                _VEO_DEAD = True
-                return None
-            if r.status_code == 429:
-                log(f"  -> Google AI Veo ({m}) HTTP 429 (Quota limit reached). Switching remaining shots to Photorealistic Images.")
+            if r.status_code in (401, 402, 403, 429):
+                log(f"  -> Google AI Veo ({m}) HTTP {r.status_code} -> Switching to Real Documentary Footage & Photos!")
                 _VEO_DEAD = True
                 return None
             if r.status_code != 200:
-                log(f"  -> Google AI Veo ({m}) HTTP {r.status_code}: {(r.text or '')[:140]}")
+                log(f"  -> Google AI Veo ({m}) HTTP {r.status_code}: {(r.text or '')[:120]}")
                 continue
-
             op_name = r.json().get("name", "")
             if not op_name:
                 continue
-            log(f"  -> Google AI Veo ({m}) rendering real moving clip... ({op_name.split('/')[-1][:14]})")
-
+            log(f"  -> Google AI Veo ({m}) rendering real moving clip...")
             op_url = f"https://generativelanguage.googleapis.com/v1beta/{op_name}"
             for _ in range(36):
                 time.sleep(8)
@@ -657,15 +734,12 @@ def try_google_ai_veo_video(prompt_en, out_mp4, api_key):
                 if not pj.get("done"):
                     continue
                 if pj.get("error"):
-                    log(f"  -> Google AI Veo error: {str(pj.get('error'))[:140]}")
                     break
-
                 resp = pj.get("response") or {}
                 vid_uri = None
                 samples = (resp.get("generateVideoResponse") or {}).get("generatedSamples") or []
                 if samples and isinstance(samples[0], dict):
-                    vid_obj = samples[0].get("video") or {}
-                    vid_uri = vid_obj.get("uri")
+                    vid_uri = (samples[0].get("video") or {}).get("uri")
                 if not vid_uri:
                     vids = resp.get("videos") or []
                     if vids and isinstance(vids[0], dict):
@@ -675,7 +749,6 @@ def try_google_ai_veo_video(prompt_en, out_mp4, api_key):
                             if os.path.getsize(out_mp4) > 50000:
                                 _VEO_CLIPS_GENERATED += 1
                                 return out_mp4, f"google_veo:{m}"
-
                 if vid_uri:
                     dl = requests.get(vid_uri, headers={"x-goog-api-key": api_key}, allow_redirects=True, timeout=120)
                     if dl.status_code == 200 and len(dl.content) > 50000:
@@ -684,13 +757,61 @@ def try_google_ai_veo_video(prompt_en, out_mp4, api_key):
                         return out_mp4, f"google_veo:{m}"
                 break
         except Exception as e:
-            log(f"  -> Google AI Veo ({m}) note: {str(e)[:100]}")
+            log(f"  -> Google AI Veo note: {str(e)[:90]}")
+    return None
 
+def try_pexels_video_clip(query, out_mp4):
+    pkey = os.environ.get("PEXELS_API_KEY", "").strip()
+    if not pkey or not query:
+        return None
+    try:
+        for orient in ("portrait", None):
+            params = {"query": query, "per_page": 8}
+            if orient:
+                params["orientation"] = orient
+            r = requests.get("https://api.pexels.com/videos/search", headers={"Authorization": pkey}, params=params, timeout=25)
+            vids = r.json().get("videos", []) if r.status_code == 200 else []
+            for v in vids:
+                for vf in sorted(v.get("video_files", []), key=lambda x: abs((x.get("width") or 0) - 720)):
+                    lk = vf.get("link", "")
+                    if lk and lk not in _USED_MEDIA_URLS and vf.get("file_type") == "video/mp4":
+                        vr = requests.get(lk, timeout=60)
+                        if vr.status_code == 200 and len(vr.content) > 50000:
+                            open(out_mp4, "wb").write(vr.content)
+                            _USED_MEDIA_URLS.add(lk)
+                            return out_mp4
+    except Exception as e:
+        log(f"  -> Pexels video note: {str(e)[:90]}")
+    return None
+
+def try_pixabay_video_clip(query, out_mp4):
+    pkey = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if not pkey or not query:
+        return None
+    try:
+        r = requests.get(
+            "https://pixabay.com/api/videos/",
+            params={"key": pkey, "q": query[:90], "per_page": 8},
+            timeout=25,
+        )
+        if r.status_code != 200:
+            return None
+        for hit in r.json().get("hits", []):
+            vids = hit.get("videos") or {}
+            cand = (vids.get("medium") or vids.get("small") or vids.get("large") or {}).get("url")
+            if cand and cand not in _USED_MEDIA_URLS:
+                vr = requests.get(cand, timeout=60)
+                if vr.status_code == 200 and len(vr.content) > 50000:
+                    open(out_mp4, "wb").write(vr.content)
+                    _USED_MEDIA_URLS.add(cand)
+                    return out_mp4
+    except Exception as e:
+        log(f"  -> Pixabay video note: {str(e)[:90]}")
     return None
 
 def try_gemini_photorealistic_image(prompt_en, api_key):
     global _GEMINI_IMG_FAILS
-    if _GEMINI_IMG_FAILS >= 4 or not api_key:
+    if _GEMINI_IMG_FAILS >= 3 or not api_key:
         return None
 
     for m in (_CACHED_IMAGE_MODELS or []):
@@ -706,15 +827,12 @@ def try_gemini_photorealistic_image(prompt_en, api_key):
             for part in data.get("candidates", [{}])[0].get("content", {}).get("parts", []):
                 idata = part.get("inlineData") or part.get("inline_data")
                 if idata and idata.get("data") and "image" in str(idata.get("mimeType") or idata.get("mime_type") or "image"):
-                    raw = base64.b64decode(idata["data"])
-                    im = Image.open(io.BytesIO(raw))
+                    im = Image.open(io.BytesIO(base64.b64decode(idata["data"])))
                     im.load()
                     if im.width >= 256 and im.height >= 256:
                         _GEMINI_IMG_FAILS = 0
                         return prepare_vertical_canvas(im), f"gemini_image:{m}"
         except urllib.error.HTTPError as e:
-            if e.code == 429:
-                time.sleep(2.5)
             log(f"  -> Gemini Image ({m}) HTTP {e.code}")
         except Exception as e:
             log(f"  -> Gemini Image ({m}) note: {str(e)[:80]}")
@@ -731,8 +849,7 @@ def try_gemini_photorealistic_image(prompt_en, api_key):
                 data = json.loads(resp.read().decode("utf-8"))
             preds = data.get("predictions", [])
             if preds and preds[0].get("bytesBase64Encoded"):
-                raw = base64.b64decode(preds[0]["bytesBase64Encoded"])
-                im = Image.open(io.BytesIO(raw))
+                im = Image.open(io.BytesIO(base64.b64decode(preds[0]["bytesBase64Encoded"])))
                 im.load()
                 if im.width >= 256 and im.height >= 256:
                     _GEMINI_IMG_FAILS = 0
@@ -745,55 +862,46 @@ def try_gemini_photorealistic_image(prompt_en, api_key):
     _GEMINI_IMG_FAILS += 1
     return None
 
-def try_pexels_video_clip(query, out_mp4):
-    pkey = os.environ.get("PEXELS_API_KEY", "").strip()
-    if not pkey or not query:
+def try_wikipedia_real_photo(query):
+    if not query:
         return None
     try:
         r = requests.get(
-            "https://api.pexels.com/videos/search",
-            headers={"Authorization": pkey},
-            params={"query": query, "per_page": 8, "orientation": "portrait"},
+            "https://en.wikipedia.org/w/api.php",
+            headers=WIKI_HEADERS,
+            params={
+                "action": "query",
+                "format": "json",
+                "generator": "search",
+                "gsrsearch": query,
+                "gsrlimit": 10,
+                "prop": "pageimages",
+                "piprop": "thumbnail",
+                "pithumbsize": 1080,
+            },
             timeout=25,
         )
-        vids = r.json().get("videos", []) if r.status_code == 200 else []
-        if not vids:
-            r2 = requests.get(
-                "https://api.pexels.com/videos/search",
-                headers={"Authorization": pkey},
-                params={"query": query, "per_page": 8},
-                timeout=25,
-            )
-            vids = r2.json().get("videos", []) if r2.status_code == 200 else []
-        for v in vids:
-            vid_url = None
-            for vf in sorted(v.get("video_files", []), key=lambda x: abs((x.get("width") or 0) - 720)):
-                lk = vf.get("link", "")
-                if lk and lk not in _USED_MEDIA_URLS and vf.get("file_type") == "video/mp4":
-                    vid_url = lk
-                    break
-            if vid_url:
-                vr = requests.get(vid_url, timeout=60)
-                if vr.status_code == 200 and len(vr.content) > 50000:
-                    open(out_mp4, "wb").write(vr.content)
-                    _USED_MEDIA_URLS.add(vid_url)
-                    return out_mp4
+        if r.status_code != 200:
+            log(f"  -> Wikipedia API HTTP {r.status_code}")
+            return None
+        pages = list((r.json().get("query", {}).get("pages", {}) or {}).values())
+        pages.sort(key=lambda x: x.get("index", 99))
+        for pg in pages:
+            src = (pg.get("thumbnail") or {}).get("source")
+            if not src or src in _USED_MEDIA_URLS:
+                continue
+            low = src.lower()
+            if any(bad in low for bad in (".svg", "logo", "flag_of", "map", "diagram", "icon", "coat_of_arms")):
+                continue
+            ir = requests.get(src, headers=WIKI_HEADERS, timeout=25)
+            if ir.status_code == 200 and len(ir.content) > 15000:
+                im = Image.open(io.BytesIO(ir.content))
+                im.load()
+                if im.width >= 360 and im.height >= 260:
+                    _USED_MEDIA_URLS.add(src)
+                    return prepare_vertical_canvas(im), "wikipedia_real_photo"
     except Exception as e:
-        log(f"  -> Pexels video note: {str(e)[:90]}")
-    return None
-
-def try_pollinations_flux_image(prompt_en, seed):
-    try:
-        clean_p = urllib.parse.quote(prompt_en[:380], safe="")
-        url = f"https://image.pollinations.ai/prompt/{clean_p}?width=720&height=1280&model=flux&nologo=true&seed={seed}"
-        r = requests.get(url, headers=UA_HEADERS, timeout=45)
-        if r.status_code == 200 and len(r.content) > 12000:
-            im = Image.open(io.BytesIO(r.content))
-            im.load()
-            if im.width >= 300 and im.height >= 300:
-                return prepare_vertical_canvas(im), "pollinations_flux"
-    except Exception as e:
-        log(f"  -> Pollinations note: {str(e)[:80]}")
+        log(f"  -> Wikipedia photo note: {str(e)[:90]}")
     return None
 
 def try_wikimedia_real_photo(query):
@@ -802,14 +910,14 @@ def try_wikimedia_real_photo(query):
     try:
         r = requests.get(
             "https://commons.wikimedia.org/w/api.php",
-            headers=UA_HEADERS,
+            headers=WIKI_HEADERS,
             params={
                 "action": "query",
                 "format": "json",
                 "generator": "search",
                 "gsrnamespace": 6,
                 "gsrsearch": f"{query} filetype:bitmap",
-                "gsrlimit": 12,
+                "gsrlimit": 14,
                 "prop": "imageinfo",
                 "iiprop": "url|mime|size",
                 "iiurlwidth": 1080,
@@ -817,9 +925,13 @@ def try_wikimedia_real_photo(query):
             timeout=25,
         )
         if r.status_code != 200:
+            log(f"  -> Wikimedia API HTTP {r.status_code}")
             return None
         pages = list((r.json().get("query", {}).get("pages", {}) or {}).values())
         for pg in pages:
+            title_low = str(pg.get("title", "")).lower()
+            if any(bad in title_low for bad in ("logo", "icon", "flag", "stamp", "poster", "document", "scan", "page", "book", "map")):
+                continue
             infos = pg.get("imageinfo") or []
             if not infos:
                 continue
@@ -827,577 +939,4 @@ def try_wikimedia_real_photo(query):
             mime = str(info.get("mime", "")).lower()
             if "jpeg" not in mime and "png" not in mime:
                 continue
-            img_url = info.get("thumburl") or info.get("url")
-            if not img_url or img_url in _USED_MEDIA_URLS:
-                continue
-            ir = requests.get(img_url, headers=UA_HEADERS, timeout=25)
-            if ir.status_code == 200 and len(ir.content) > 15000:
-                im = Image.open(io.BytesIO(ir.content))
-                im.load()
-                if im.width >= 400 and im.height >= 300:
-                    _USED_MEDIA_URLS.add(img_url)
-                    return prepare_vertical_canvas(im), "wikimedia_real_photo"
-    except Exception as e:
-        log(f"  -> Wikimedia photo note: {str(e)[:80]}")
-    return None
-
-def make_emergency_blueprint_photo():
-    img = Image.new("RGB", (900, 1600), (14, 20, 32))
-    d = ImageDraw.Draw(img)
-    for x in range(0, 900, 45):
-        d.line([(x, 0), (x, 1600)], fill=(24, 36, 56), width=1)
-    for y in range(0, 1600, 45):
-        d.line([(0, y), (900, y)], fill=(24, 36, 56), width=1)
-    for r in (160, 280, 400):
-        d.ellipse((450 - r, 800 - r, 450 + r, 800 + r), outline=(65, 130, 185), width=3)
-    return img
-
-def fetch_shot_visual(prompt_en, stock_query, shot_idx, api_key, allow_veo=True):
-    if allow_veo:
-        veo_out = os.path.join(WORK_DIR, f"veo_shot_{shot_idx}.mp4")
-        vres = try_google_ai_veo_video(prompt_en, veo_out, api_key)
-        if vres:
-            return {"type": "video", "data": vres[0], "source": vres[1]}
-
-    if os.environ.get("PEXELS_API_KEY", "").strip():
-        vid_out = os.path.join(WORK_DIR, f"pexels_shot_{shot_idx}.mp4")
-        vpath = try_pexels_video_clip(stock_query, vid_out)
-        if vpath:
-            return {"type": "video", "data": vpath, "source": "pexels_hd_video"}
-
-    res = try_gemini_photorealistic_image(prompt_en, api_key)
-    if res:
-        time.sleep(0.8)
-        return {"type": "image", "data": res[0], "source": res[1]}
-
-    res = try_pollinations_flux_image(prompt_en, seed=1000 + shot_idx * 73)
-    if res:
-        return {"type": "image", "data": res[0], "source": res[1]}
-
-    for q_try in (stock_query, " ".join(stock_query.split()[:2]), "railway electric train engineering"):
-        res = try_wikimedia_real_photo(q_try)
-        if res:
-            return {"type": "image", "data": res[0], "source": res[1]}
-
-    return {"type": "image", "data": make_emergency_blueprint_photo(), "source": "blueprint_fallback"}
-
-def decode_video_clip_frames(mp4_path, target_frames):
-    vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS}"
-    p = subprocess.run([
-        "ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", mp4_path,
-        "-vf", vf, "-frames:v", str(target_frames), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"
-    ], capture_output=True)
-    if p.returncode != 0 or len(p.stdout) < W * H * 3:
-        return None
-    raw = p.stdout
-    frame_bytes = W * H * 3
-    frames = []
-    n_avail = len(raw) // frame_bytes
-    for i in range(n_avail):
-        chunk = raw[i * frame_bytes:(i + 1) * frame_bytes]
-        frames.append(Image.frombytes("RGB", (W, H), chunk))
-    return frames if frames else None
-
-def render_ken_burns_frame(src_img, u, move_type):
-    e = u * u * (3.0 - 2.0 * u)
-    sw, sh = src_img.width, src_img.height
-
-    if move_type == "zoom_in":
-        zoom = 1.02 + 0.14 * e
-        cx, cy = sw * 0.5, sh * (0.50 - 0.02 * e)
-    elif move_type == "zoom_out":
-        zoom = 1.16 - 0.14 * e
-        cx, cy = sw * 0.5, sh * (0.48 + 0.02 * e)
-    elif move_type == "pan_right":
-        zoom = 1.14
-        cx, cy = sw * (0.45 + 0.10 * e), sh * 0.5
-    elif move_type == "pan_left":
-        zoom = 1.14
-        cx, cy = sw * (0.55 - 0.10 * e), sh * 0.5
-    else:
-        zoom = 1.12 + 0.04 * e
-        cx, cy = sw * 0.5, sh * (0.54 - 0.08 * e)
-
-    cw = sw / zoom
-    ch = sh / zoom
-    x0 = max(0.0, min(sw - cw, cx - cw * 0.5))
-    y0 = max(0.0, min(sh - ch, cy - ch * 0.5))
-    sx = cw / W
-    sy = ch / H
-    return src_img.transform((W, H), Image.AFFINE, (sx, 0, x0, 0, sy, y0), resample=Image.BILINEAR)
-
-def make_documentary_vignette():
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(ov)
-    for y in range(0, 140):
-        a = int((1.0 - y / 140.0) * 110)
-        d.line([(0, y), (W, y)], fill=(0, 0, 0, a))
-    for y in range(H - 340, H):
-        u = (y - (H - 340)) / 340.0
-        a = int((u ** 1.4) * 205)
-        d.line([(0, y), (W, y)], fill=(0, 0, 0, a))
-    return ov
-
-def build_karaoke_subtitles(scenes, timings):
-    blocks = []
-    for sc, (t0, t1, dur) in zip(scenes, timings):
-        txt = str(sc.get("subtitle_hinglish") or "").strip().replace("\n", " ")
-        words = txt.split()
-        if not words:
-            continue
-        chunks = [words[i:i + 3] for i in range(0, len(words), 3)]
-        step = dur / max(1, len(chunks))
-        for ci, wlist in enumerate(chunks):
-            bs = t0 + ci * step
-            be = min(t1, t0 + (ci + 1) * step)
-            blocks.append((bs, be, wlist))
-    return blocks
-
-def draw_documentary_subtitle(img_rgba, wlist, bs, be, gt):
-    if not wlist:
-        return
-    u = min(0.999, max(0.0, (gt - bs) / max(0.05, be - bs)))
-    active_i = int(u * len(wlist))
-
-    d = ImageDraw.Draw(img_rgba)
-    f_norm = get_font(42)
-    f_pop = get_font(48)
-    disp_words = [w.upper() for w in wlist]
-
-    widths, heights = [], []
-    sp = 14
-    for idx, w in enumerate(disp_words):
-        f = f_pop if idx == active_i else f_norm
-        bb = d.textbbox((0, 0), w, font=f)
-        widths.append(bb[2] - bb[0])
-        heights.append(bb[3] - bb[1])
-    total_w = sum(widths) + sp * (len(disp_words) - 1)
-    max_h = max(heights) if heights else 44
-
-    x0 = (W - total_w) // 2
-    y_center = 1075
-
-    pad_x, pad_y = 22, 12
-    d.rounded_rectangle(
-        (x0 - pad_x, y_center - max_h // 2 - pad_y, x0 + total_w + pad_x, y_center + max_h // 2 + pad_y),
-        radius=16, fill=(0, 0, 0, 145)
-    )
-
-    cx = x0
-    for idx, w in enumerate(disp_words):
-        is_act = (idx == active_i)
-        f = f_pop if is_act else f_norm
-        wy = y_center - heights[idx] // 2 - (3 if is_act else 0)
-        for ox, oy in ((-2,0),(2,0),(0,-2),(0,2),(2,2)):
-            d.text((cx + ox, wy + oy), w, font=f, fill=(0, 0, 0, 245))
-        col = (255, 218, 58, 255) if is_act else (255, 255, 255, 255)
-        d.text((cx, wy), w, font=f, fill=col)
-        cx += widths[idx] + sp
-
-def draw_progress_bar(img_rgba, progress):
-    d = ImageDraw.Draw(img_rgba)
-    d.rectangle((0, H - 8, W, H), fill=(0, 0, 0, 140))
-    bw = int(W * min(1.0, max(0.0, progress)))
-    d.rectangle((0, H - 8, bw, H), fill=(255, 214, 52, 240))
-
-def render_documentary_short(script_obj, voice_style, watermark):
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    scenes = script_obj["scenes"][:15]
-    scene_auds, impact_flags = [], []
-    log(f"=== STEP 2: SYNTHESIZING DEEP STUDIO HINDI VOICE + BGM ({len(scenes)} scenes) ===")
-    for i, sc in enumerate(scenes, 1):
-        aud_p = os.path.join(WORK_DIR, f"voice_{i}.wav")
-        final_aud = synth_voice_scene(sc.get("narration_hindi", ""), voice_style, aud_p, scene_idx=i)
-        scene_auds.append(final_aud)
-        impact_flags.append(bool(sc.get("impact_sfx", i in (1, 5, 8, len(scenes)))))
-
-    mix_wav = os.path.join(WORK_DIR, "master_audio.wav")
-    timings, total_dur, lip_env = build_cinematic_audio(scene_auds, impact_flags, mix_wav)
-    subs = build_karaoke_subtitles(scenes, timings)
-    log(f"Master Audio + BGM ready: {total_dur:.1f}s ({len(lip_env)} frames)")
-
-    log(f"=== STEP 3: GENERATING GOOGLE AI VEO / PHOTOREALISTIC DOCUMENTARY SHOTS ({len(scenes)*2} shots) ===")
-    shot_timeline = []
-    shot_counter = 0
-    for idx, (sc, (t0, t1, dur)) in enumerate(zip(scenes, timings)):
-        mid = t0 + dur * 0.5
-        p1 = str(sc.get("shot_1_prompt") or f"Vertical 9:16 realistic documentary video of {script_obj.get('topic_slug', 'mega engineering machine')}, 35mm DSLR, natural daylight, no text")
-        p2 = str(sc.get("shot_2_prompt") or f"Vertical 9:16 macro close-up documentary video of engineering mechanism in {script_obj.get('topic_slug', 'mega machine')}, sharp detail, no text")
-        q1 = str(sc.get("stock_query_1") or script_obj.get("topic_slug", "engineering machine"))
-        q2 = str(sc.get("stock_query_2") or q1)
-
-        for sub_idx, (sub_t0, sub_t1, prm, sq) in enumerate(((t0, mid, p1, q1), (mid, t1, p2, q2))):
-            shot_counter += 1
-            vis = fetch_shot_visual(prm, sq, shot_counter, api_key, allow_veo=(sub_idx == 0))
-            log(f"  -> Shot {shot_counter:02d} ({sub_t1-sub_t0:.1f}s) [{vis['source']}]")
-            n_sub_frames = max(1, int(math.ceil((sub_t1 - sub_t0) * FPS)) + 2)
-            vframes = decode_video_clip_frames(vis["data"], n_sub_frames) if vis["type"] == "video" else None
-            shot_timeline.append({
-                "t0": sub_t0,
-                "t1": sub_t1,
-                "dur": max(0.2, sub_t1 - sub_t0),
-                "type": "video" if vframes else "image",
-                "vframes": vframes,
-                "image": vis["data"] if vis["type"] == "image" else make_emergency_blueprint_photo(),
-                "move": CAMERA_MOVES[(shot_counter - 1) % len(CAMERA_MOVES)],
-            })
-
-    vignette = make_documentary_vignette()
-    wm_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    if watermark.strip():
-        wf = get_font(24)
-        wd = ImageDraw.Draw(wm_layer)
-        wtxt = watermark.strip()
-        for ox, oy in ((-1,0),(1,0),(0,-1),(0,1)):
-            wd.text((28 + ox, 34 + oy), wtxt, font=wf, fill=(0, 0, 0, 175))
-        wd.text((28, 34), wtxt, font=wf, fill=(245, 245, 250, 200))
-
-    slug = re.sub(r"[^a-zA-Z0-9]+", "_", script_obj.get("topic_slug", "doc_reel")).strip("_")[:32] or "doc_reel"
-    out_mp4 = os.path.join(OUT_DIR, f"{slug}.mp4")
-
-    log(f"=== STEP 4: RENDERING 24FPS REALISTIC DOCUMENTARY REEL -> {out_mp4} ===")
-    cmd = [
-        "ffmpeg", "-y", "-v", "error",
-        "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-        "-i", mix_wav,
-        "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "libx264", "-profile:v", "main", "-level", "4.0", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS),
-        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
-        "-c:a", "aac", "-ac", "2", "-ar", "44100", "-b:a", "128k",
-        "-shortest", "-movflags", "+faststart", out_mp4,
-    ]
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-
-    n_frames = len(lip_env)
-    shot_ptr = 0
-    sub_ptr = 0
-    t_start = time.time()
-
-    for fidx in range(n_frames):
-        gt = fidx / FPS
-        while shot_ptr < len(shot_timeline) - 1 and gt >= shot_timeline[shot_ptr]["t1"]:
-            shot_ptr += 1
-        sh = shot_timeline[shot_ptr]
-        lt = max(0.0, gt - sh["t0"])
-        u = min(1.0, lt / sh["dur"])
-
-        if sh["type"] == "video" and sh["vframes"]:
-            vi = min(len(sh["vframes"]) - 1, int(lt * FPS))
-            base_rgb = sh["vframes"][vi]
-        else:
-            base_rgb = render_ken_burns_frame(sh["image"], u, sh["move"])
-
-        frame = base_rgb.convert("RGBA")
-        if lt < 0.10:
-            a = int((1.0 - lt / 0.10) * 140)
-            frame = Image.alpha_composite(frame, Image.new("RGBA", (W, H), (0, 0, 0, a)))
-
-        frame = Image.alpha_composite(frame, vignette)
-        frame = Image.alpha_composite(frame, wm_layer)
-
-        while sub_ptr < len(subs) and gt >= subs[sub_ptr][1]:
-            sub_ptr += 1
-        if sub_ptr < len(subs) and subs[sub_ptr][0] <= gt < subs[sub_ptr][1]:
-            bs, be, wlist = subs[sub_ptr]
-            draw_documentary_subtitle(frame, wlist, bs, be, gt)
-
-        draw_progress_bar(frame, gt / max(0.1, total_dur))
-        proc.stdin.write(frame.convert("RGB").tobytes())
-        if fidx > 0 and fidx % (FPS * 10) == 0:
-            log(f"  -> Rendered {gt:.0f}s / {total_dur:.0f}s ({time.time() - t_start:.1f}s elapsed)")
-
-    proc.stdin.close()
-    rc = proc.wait()
-    if rc != 0:
-        raise RuntimeError(f"FFmpeg encode failed (exit {rc})")
-
-    log(f"=== FINAL REALISTIC DOCUMENTARY REEL READY: {out_mp4} ({os.path.getsize(out_mp4)/(1024*1024):.1f} MB, {total_dur:.1f}s) ===")
-    return out_mp4
-
-# ================= BEST VIRAL TIME SCHEDULER (IST) =================
-
-def get_target_viral_time_ist(upload_time_mode):
-    now_ist = datetime.datetime.now(IST)
-    mode = (upload_time_mode or "immediate").strip().lower()
-    if mode == "immediate":
-        return None, "Immediate (Right Now)"
-    fixed_map = {
-        "morning_9am_ist": (9, 2, "Morning Scroll Peak (9:02 AM IST)"),
-        "afternoon_1pm_ist": (13, 2, "Afternoon Lunch Peak (1:02 PM IST)"),
-        "evening_6pm_ist": (18, 2, "Evening Break Peak (6:02 PM IST)"),
-        "prime_8pm_ist": (20, 2, "Prime Viral Peak #1 (8:02 PM IST)"),
-        "night_9_30pm_ist": (21, 32, "Dinner & Night Peak (9:32 PM IST)"),
-    }
-    if mode in fixed_map:
-        hh, mm, label = fixed_map[mode]
-        target = now_ist.replace(hour=hh, minute=mm, second=0, microsecond=0)
-        if target <= now_ist + datetime.timedelta(minutes=2):
-            target += datetime.timedelta(days=1)
-        return target, f"{label} -> {target.strftime('%d %b %I:%M %p IST')}"
-    upcoming = []
-    for day_offset in (0, 1):
-        day_dt = now_ist + datetime.timedelta(days=day_offset)
-        for hh, mm, label in VIRAL_SLOTS_IST:
-            cand = day_dt.replace(hour=hh, minute=mm, second=0, microsecond=0)
-            if cand > now_ist + datetime.timedelta(minutes=2):
-                upcoming.append((cand, label))
-    upcoming.sort(key=lambda x: x[0])
-    target, label = upcoming[0]
-    return target, f"Auto Viral Slot: {label} -> {target.strftime('%d %b %I:%M %p IST')}"
-
-def wait_until_viral_slot(target_ist, max_wait_sec=9000):
-    if target_ist is None:
-        return
-    wait_sec = (target_ist - datetime.datetime.now(IST)).total_seconds()
-    if wait_sec <= 5:
-        return
-    if wait_sec > max_wait_sec:
-        log(f"  -> SMART TIMEOUT GUARD: Slot ({target_ist.strftime('%I:%M %p IST')}) >2.5h away. Uploading now!")
-        return
-    log(f"  -> VIRAL TIME HOLD: Waiting {int(round(wait_sec/60))} min(s) until {target_ist.strftime('%I:%M %p IST')}...")
-    deadline = time.time() + wait_sec
-    while True:
-        rem = deadline - time.time()
-        if rem <= 0:
-            break
-        time.sleep(min(300, rem))
-        rem_after = deadline - time.time()
-        if rem_after > 20:
-            log(f"     [Viral Timer] {datetime.datetime.now(IST).strftime('%I:%M %p IST')} | Uploading in {int(round(rem_after/60))} min(s)...")
-
-# ================= AUTO UPLOAD ENGINE (YOUTUBE + DIRECT META INSTAGRAM) =================
-
-def get_youtube_access_token():
-    global _YT_ACCESS_TOKEN
-    if _YT_ACCESS_TOKEN:
-        return _YT_ACCESS_TOKEN
-    cid = os.environ.get("YT_CLIENT_ID", "").strip()
-    csec = os.environ.get("YT_CLIENT_SECRET", "").strip()
-    rtok = os.environ.get("YT_REFRESH_TOKEN", "").strip()
-    if not (cid and csec and rtok):
-        log("  -> YOUTUBE SKIPPED: YT secrets missing.")
-        return None
-    r = requests.post(
-        "https://oauth2.googleapis.com/token",
-        data={"client_id": cid, "client_secret": csec, "refresh_token": rtok, "grant_type": "refresh_token"},
-        timeout=30,
-    )
-    if r.status_code != 200:
-        log(f"  -> YOUTUBE AUTH ERROR ({r.status_code}): {r.text[:250]}")
-        return None
-    _YT_ACCESS_TOKEN = r.json().get("access_token")
-    return _YT_ACCESS_TOKEN
-
-def upload_to_youtube(mp4_path, yt_title, ig_caption, hashtags, privacy="public", publish_at_ist=None):
-    token = get_youtube_access_token()
-    if not token:
-        return False
-    clean_t = (yt_title or "Engineering Mystery ⚙️").strip()
-    title = f"{clean_t[:88].strip()} #shorts" if "#shorts" not in clean_t.lower() else clean_t[:98]
-    tags_line = hashtags if "#shorts" in hashtags.lower() else f"#shorts {hashtags}"
-    desc = f"{ig_caption.strip()}\n\n{tags_line}".strip()
-    tag_list = [t.lstrip("#") for t in tags_line.split() if t.startswith("#")][:10] or ["shorts", "engineering", "science"]
-
-    status_obj = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
-    sched_note = privacy
-    if publish_at_ist is not None and privacy == "public":
-        if (publish_at_ist - datetime.datetime.now(IST)).total_seconds() >= 1140:
-            status_obj["privacyStatus"] = "private"
-            status_obj["publishAt"] = publish_at_ist.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            sched_note = f"scheduled {publish_at_ist.strftime('%d %b %I:%M %p IST')}"
-
-    meta = {"snippet": {"title": title, "description": desc, "tags": tag_list, "categoryId": "28"}, "status": status_obj}
-    fsize = os.path.getsize(mp4_path)
-    init_r = requests.post(
-        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json; charset=UTF-8",
-            "X-Upload-Content-Length": str(fsize),
-            "X-Upload-Content-Type": "video/mp4",
-        },
-        data=json.dumps(meta),
-        timeout=45,
-    )
-    if init_r.status_code not in (200, 201):
-        log(f"  -> YOUTUBE INIT ERROR ({init_r.status_code}): {init_r.text[:250]}")
-        return False
-    with open(mp4_path, "rb") as fh:
-        up_r = requests.put(
-            init_r.headers.get("Location"),
-            headers={"Authorization": f"Bearer {token}", "Content-Type": "video/mp4", "Content-Length": str(fsize)},
-            data=fh,
-            timeout=300,
-        )
-    if up_r.status_code in (200, 201):
-        j = up_r.json()
-        log(f"  -> YOUTUBE UPLOADED ({sched_note} | actual={j.get('status',{}).get('privacyStatus')}): https://youtube.com/shorts/{j.get('id','')}")
-        return True
-    log(f"  -> YOUTUBE UPLOAD ERROR ({up_r.status_code}): {up_r.text[:250]}")
-    return False
-
-def host_temp_public_mp4(mp4_path):
-    hosts = [
-        ("catbox", "https://catbox.moe/user/api.php", {"reqtype": "fileupload"}, "fileToUpload"),
-        ("litterbox", "https://litterbox.catbox.moe/resources/internals/api.php", {"reqtype": "fileupload", "time": "1h"}, "fileToUpload"),
-        ("uguu", "https://uguu.se/upload", {}, "files[]"),
-        ("0x0", "https://0x0.st", {}, "file"),
-        ("tmpfiles", "https://tmpfiles.org/api/v1/upload", {}, "file"),
-    ]
-    for name, url, data, field in hosts:
-        try:
-            with open(mp4_path, "rb") as fh:
-                r = requests.post(url, headers=UA_HEADERS, data=data, files={field: (os.path.basename(mp4_path), fh, "video/mp4")}, timeout=180)
-            txt = (r.text or "").strip()
-            if name in ("catbox", "litterbox", "0x0") and r.status_code == 200 and txt.startswith("https://"):
-                log(f"  -> Temp host ({name}) OK: {txt}")
-                return txt
-            if name == "uguu" and r.status_code == 200 and txt.startswith("{"):
-                files_arr = r.json().get("files", [])
-                if files_arr and files_arr[0].get("url"):
-                    u = files_arr[0]["url"].replace("\\/", "/")
-                    log(f"  -> Temp host ({name}) OK: {u}")
-                    return u
-            if name == "tmpfiles" and r.status_code == 200 and txt.startswith("{"):
-                raw_u = r.json().get("data", {}).get("url", "")
-                if raw_u:
-                    u = raw_u.replace("http://", "https://").replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
-                    log(f"  -> Temp host ({name}) OK: {u}")
-                    return u
-            log(f"  -> Temp host ({name}) HTTP {r.status_code}: {txt[:120]}")
-        except Exception as e:
-            log(f"  -> Temp host ({name}) note: {str(e)[:120]}")
-    return None
-
-def upload_to_instagram(mp4_path, ig_caption, hashtags):
-    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
-    ig_id = os.environ.get("IG_USER_ID", "").strip()
-    if not (token and ig_id):
-        log("  -> INSTAGRAM SKIPPED: IG secrets missing.")
-        return False
-
-    host = "https://graph.facebook.com/v22.0" if token.startswith("EAA") else "https://graph.instagram.com/v22.0"
-    cap = f"{ig_caption.strip()}\n\n{hashtags}".strip()[:2100]
-    fsize = os.path.getsize(mp4_path)
-    cid = None
-
-    cr = requests.post(
-        f"{host}/{ig_id}/media",
-        data={"media_type": "REELS", "upload_type": "resumable", "caption": cap, "share_to_feed": "true", "access_token": token},
-        timeout=60,
-    )
-    cr_txt = (cr.text or "")[:300]
-    if cr.status_code == 200 and cr_txt.startswith("{") and "id" in cr.json():
-        cj = cr.json()
-        cid = cj["id"]
-        up_uri = cj.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v22.0/{cid}"
-        log(f"  -> Instagram resumable container ({cid}). Uploading {fsize/(1024*1024):.1f} MB directly to Meta...")
-        with open(mp4_path, "rb") as fh:
-            ur = requests.post(
-                up_uri,
-                headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(fsize), "Content-Type": "application/octet-stream"},
-                data=fh,
-                timeout=240,
-            )
-        if ur.status_code != 200:
-            log(f"  -> Direct Meta binary upload note ({ur.status_code}): {(ur.text or '')[:220]}")
-            cid = None
-        else:
-            log("  -> Direct Meta upload complete! Processing Reel...")
-    else:
-        log(f"  -> Instagram resumable init note ({cr.status_code}): {cr_txt}")
-        if any(k in cr_txt.lower() for k in ("oauthexception", "expired", "invalid oauth", "session has expired", "error validating access token")):
-            log("  -> INSTAGRAM AUTH ERROR: IG_ACCESS_TOKEN expired/invalid! Meta Explorer madhun navin token update kara.")
-            return False
-
-    if not cid:
-        pub_url = host_temp_public_mp4(mp4_path)
-        if not pub_url:
-            log("  -> INSTAGRAM ERROR: All temp hosts failed.")
-            return False
-        cr2 = requests.post(
-            f"{host}/{ig_id}/media",
-            data={"media_type": "REELS", "video_url": pub_url, "caption": cap, "share_to_feed": "true", "access_token": token},
-            timeout=60,
-        )
-        if cr2.status_code != 200 or "id" not in cr2.json():
-            log(f"  -> INSTAGRAM CONTAINER ERROR ({cr2.status_code}): {cr2.text[:300]}")
-            return False
-        cid = cr2.json()["id"]
-        log(f"  -> Instagram URL container ({cid}). Processing...")
-
-    status = "IN_PROGRESS"
-    for _ in range(55):
-        time.sleep(6)
-        sr = requests.get(f"{host}/{cid}", params={"fields": "status_code,status", "access_token": token}, timeout=30)
-        if sr.status_code == 200:
-            sj = sr.json()
-            status = sj.get("status_code", "")
-            if status == "FINISHED":
-                break
-            if status in ("ERROR", "EXPIRED"):
-                log(f"  -> INSTAGRAM PROCESSING FAILED: {sj}")
-                return False
-    if status != "FINISHED":
-        log(f"  -> INSTAGRAM TIMEOUT: status={status}")
-        return False
-
-    pr = requests.post(f"{host}/{ig_id}/media_publish", data={"creation_id": cid, "access_token": token}, timeout=60)
-    if pr.status_code == 200 and "id" in pr.json():
-        log(f"  -> INSTAGRAM REEL PUBLISHED AT {datetime.datetime.now(IST).strftime('%d %b %I:%M %p IST')}! Media ID: {pr.json()['id']}")
-        return True
-    log(f"  -> INSTAGRAM PUBLISH ERROR ({pr.status_code}): {pr.text[:300]}")
-    return False
-
-def handle_auto_upload(mp4_path, script_obj, mode, upload_time_mode):
-    if mode == "off":
-        return
-    target_ist, slot_desc = get_target_viral_time_ist(upload_time_mode)
-    log(f"=== STEP 5: UPLOAD PLAN -> {slot_desc} ===")
-    want_yt = mode in ("youtube_public", "youtube_unlisted", "both_public", "both_yt_unlisted")
-    want_ig = mode in ("instagram", "both_public", "both_yt_unlisted")
-    yt_priv = "unlisted" if "unlisted" in mode else "public"
-    yt_t = script_obj.get("yt_title", "Engineering Mystery ⚙️ #shorts")
-    ig_c = script_obj.get("ig_caption", yt_t)
-    tags = script_obj.get("hashtags", "#shorts #engineering #science #hindifacts")
-
-    if want_yt and not want_ig and yt_priv == "public" and target_ist is not None:
-        if (target_ist - datetime.datetime.now(IST)).total_seconds() >= 1140:
-            upload_to_youtube(mp4_path, yt_t, ig_c, tags, privacy="public", publish_at_ist=target_ist)
-            return
-
-    if target_ist is not None:
-        wait_until_viral_slot(target_ist)
-    if want_yt:
-        upload_to_youtube(mp4_path, yt_t, ig_c, tags, privacy=yt_priv, publish_at_ist=None)
-    if want_ig:
-        upload_to_instagram(mp4_path, ig_c, tags)
-
-def main():
-    is_sched = (os.environ.get("GITHUB_EVENT_NAME", "").strip() == "schedule")
-    niche = (os.environ.get("NICHE", "") or "viral_engineering_hindi").strip().lower()
-    custom_topic = os.environ.get("CUSTOM_TOPIC", "").strip()
-    voice_style = (os.environ.get("VOICE_STYLE", "") or "male_deep_viral").strip().lower()
-    watermark = os.environ.get("WATERMARK", "").strip()
-    upload_mode = (os.environ.get("AUTO_UPLOAD", "") or "both_public").strip().lower()
-    upload_time_mode = (os.environ.get("UPLOAD_TIME", "") or ("auto_viral_ist" if is_sched else "immediate")).strip().lower()
-    try:
-        target_sec = int(float(os.environ.get("DURATION_SEC", "") or "120"))
-    except Exception:
-        target_sec = 120
-
-    hist = load_history()
-    script_obj = generate_viral_script(niche, custom_topic, hist.get("topics", []), target_sec=target_sec)
-    out_mp4 = render_documentary_short(script_obj, voice_style, watermark)
-    handle_auto_upload(out_mp4, script_obj, upload_mode, upload_time_mode)
-
-    slug = str(script_obj.get("topic_slug", "")).strip()
-    if slug and slug not in hist["topics"]:
-        hist["topics"].append(slug)
-        save_history(hist)
-        log(f"Saved '{slug}' to {HISTORY_FILE} (never repeats!).")
-
-    log("=== 100% GOOGLE AI VEO & DOCUMENTARY AUTO-PILOT COMPLETE! ===")
-
-if __name__ == "__main__":
-    main()
+            img_url = info.get("thumburl") or
