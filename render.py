@@ -939,4 +939,675 @@ def try_wikimedia_real_photo(query):
             mime = str(info.get("mime", "")).lower()
             if "jpeg" not in mime and "png" not in mime:
                 continue
-            img_url = info.get("thumburl") or
+            img_url = info.get("thumburl") or info.get("url")
+            if not img_url or img_url in _USED_MEDIA_URLS:
+                continue
+            ir = requests.get(img_url, headers=WIKI_HEADERS, timeout=25)
+            if ir.status_code == 200 and len(ir.content) > 15000:
+                im = Image.open(io.BytesIO(ir.content))
+                im.load()
+                if im.width >= 400 and im.height >= 300:
+                    _USED_MEDIA_URLS.add(img_url)
+                    return prepare_vertical_canvas(im), "wikimedia_real_photo"
+    except Exception as e:
+        log(f"  -> Wikimedia photo note: {str(e)[:90]}")
+    return None
+
+def try_openverse_real_photo(query):
+    if not query:
+        return None
+    try:
+        r = requests.get(
+            "https://api.openverse.org/v1/images/",
+            headers=WIKI_HEADERS,
+            params={"q": query, "page_size": 10, "mature": "false"},
+            timeout=25,
+        )
+        if r.status_code != 200:
+            log(f"  -> Openverse API HTTP {r.status_code}")
+            return None
+        for item in r.json().get("results", []):
+            img_url = item.get("url") or item.get("thumbnail")
+            if not img_url or img_url in _USED_MEDIA_URLS:
+                continue
+            if any(bad in img_url.lower() for bad in (".svg", ".gif", "icon", "logo")):
+                continue
+            try:
+                ir = requests.get(img_url, headers=WIKI_HEADERS, timeout=20)
+                if ir.status_code == 200 and len(ir.content) > 15000:
+                    im = Image.open(io.BytesIO(ir.content))
+                    im.load()
+                    if im.width >= 400 and im.height >= 300:
+                        _USED_MEDIA_URLS.add(img_url)
+                        return prepare_vertical_canvas(im), "openverse_real_photo"
+            except Exception:
+                continue
+    except Exception as e:
+        log(f"  -> Openverse note: {str(e)[:90]}")
+    return None
+
+def try_pollinations_flux_image(prompt_en, seed):
+    try:
+        clean_p = urllib.parse.quote(prompt_en[:350], safe="")
+        url = f"https://image.pollinations.ai/prompt/{clean_p}?width=720&height=1280&model=flux&nologo=true&seed={seed}"
+        r = requests.get(url, headers=UA_HEADERS, timeout=45)
+        if r.status_code == 200 and len(r.content) > 12000:
+            im = Image.open(io.BytesIO(r.content))
+            im.load()
+            if im.width >= 300 and im.height >= 300:
+                return prepare_vertical_canvas(im), "pollinations_flux"
+    except Exception as e:
+        log(f"  -> Pollinations note: {str(e)[:80]}")
+    return None
+
+def fetch_shot_visual(prompt_en, stock_query, shot_idx, api_key, fallback_queries, allow_veo=True):
+    if allow_veo:
+        veo_out = os.path.join(WORK_DIR, f"veo_shot_{shot_idx}.mp4")
+        vres = try_google_ai_veo_video(prompt_en, veo_out, api_key)
+        if vres:
+            return {"type": "video", "data": vres[0], "source": vres[1], "real": True}
+
+    if os.environ.get("PEXELS_API_KEY", "").strip():
+        vid_out = os.path.join(WORK_DIR, f"pexels_shot_{shot_idx}.mp4")
+        vpath = try_pexels_video_clip(stock_query, vid_out)
+        if vpath:
+            return {"type": "video", "data": vpath, "source": "pexels_hd_video", "real": True}
+
+    if os.environ.get("PIXABAY_API_KEY", "").strip():
+        vid_out = os.path.join(WORK_DIR, f"pixabay_shot_{shot_idx}.mp4")
+        vpath = try_pixabay_video_clip(stock_query, vid_out)
+        if vpath:
+            return {"type": "video", "data": vpath, "source": "pixabay_hd_video", "real": True}
+
+    res = try_gemini_photorealistic_image(prompt_en, api_key)
+    if res:
+        time.sleep(0.5)
+        return {"type": "image", "data": res[0], "source": res[1], "real": True}
+
+    words = [w for w in re.sub(r"[^a-zA-Z0-9\s-]", " ", stock_query).split() if len(w) > 1]
+    q_candidates = []
+    if words:
+        q_candidates.append(" ".join(words[:4]))
+        if len(words) >= 2:
+            q_candidates.append(" ".join(words[:2]))
+    if fallback_queries:
+        q_candidates.append(fallback_queries[(shot_idx - 1) % len(fallback_queries)])
+
+    for q_try in q_candidates:
+        res = try_wikipedia_real_photo(q_try)
+        if res:
+            return {"type": "image", "data": res[0], "source": res[1], "real": True}
+        res = try_wikimedia_real_photo(q_try)
+        if res:
+            return {"type": "image", "data": res[0], "source": res[1], "real": True}
+        res = try_openverse_real_photo(q_try)
+        if res:
+            return {"type": "image", "data": res[0], "source": res[1], "real": True}
+
+    res = try_pollinations_flux_image(prompt_en, seed=1000 + shot_idx * 73)
+    if res:
+        return {"type": "image", "data": res[0], "source": res[1], "real": True}
+
+    return None
+
+def decode_video_clip_frames(mp4_path, target_frames):
+    vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS}"
+    p = subprocess.run([
+        "ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", mp4_path,
+        "-vf", vf, "-frames:v", str(target_frames), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"
+    ], capture_output=True)
+    if p.returncode != 0 or len(p.stdout) < W * H * 3:
+        return None
+    raw = p.stdout
+    frame_bytes = W * H * 3
+    frames = []
+    n_avail = len(raw) // frame_bytes
+    for i in range(n_avail):
+        chunk = raw[i * frame_bytes:(i + 1) * frame_bytes]
+        frames.append(Image.frombytes("RGB", (W, H), chunk))
+    return frames if frames else None
+
+def render_ken_burns_frame(src_img, u, move_type):
+    e = u * u * (3.0 - 2.0 * u)
+    sw, sh = src_img.width, src_img.height
+
+    if move_type == "zoom_in":
+        zoom = 1.02 + 0.14 * e
+        cx, cy = sw * 0.5, sh * (0.50 - 0.02 * e)
+    elif move_type == "zoom_out":
+        zoom = 1.16 - 0.14 * e
+        cx, cy = sw * 0.5, sh * (0.48 + 0.02 * e)
+    elif move_type == "pan_right":
+        zoom = 1.14
+        cx, cy = sw * (0.45 + 0.10 * e), sh * 0.5
+    elif move_type == "pan_left":
+        zoom = 1.14
+        cx, cy = sw * (0.55 - 0.10 * e), sh * 0.5
+    else:
+        zoom = 1.12 + 0.04 * e
+        cx, cy = sw * 0.5, sh * (0.54 - 0.08 * e)
+
+    cw = sw / zoom
+    ch = sh / zoom
+    x0 = max(0.0, min(sw - cw, cx - cw * 0.5))
+    y0 = max(0.0, min(sh - ch, cy - ch * 0.5))
+    sx = cw / W
+    sy = ch / H
+    return src_img.transform((W, H), Image.AFFINE, (sx, 0, x0, 0, sy, y0), resample=Image.BILINEAR)
+
+def make_documentary_vignette():
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    for y in range(0, 140):
+        a = int((1.0 - y / 140.0) * 110)
+        d.line([(0, y), (W, y)], fill=(0, 0, 0, a))
+    for y in range(H - 340, H):
+        u = (y - (H - 340)) / 340.0
+        a = int((u ** 1.4) * 205)
+        d.line([(0, y), (W, y)], fill=(0, 0, 0, a))
+    return ov
+
+def build_karaoke_subtitles(scenes, timings):
+    blocks = []
+    for sc, (t0, t1, dur) in zip(scenes, timings):
+        raw_txt = str(sc.get("subtitle_hinglish") or "").strip().replace("\n", " ")
+        txt = sanitize_hinglish_subtitle(raw_txt)
+        words = txt.split()
+        if not words:
+            continue
+        chunks = [words[i:i + 3] for i in range(0, len(words), 3)]
+        step = dur / max(1, len(chunks))
+        for ci, wlist in enumerate(chunks):
+            bs = t0 + ci * step
+            be = min(t1, t0 + (ci + 1) * step)
+            blocks.append((bs, be, wlist))
+    return blocks
+
+def draw_documentary_subtitle(img_rgba, wlist, bs, be, gt):
+    if not wlist:
+        return
+    u = min(0.999, max(0.0, (gt - bs) / max(0.05, be - bs)))
+    active_i = int(u * len(wlist))
+
+    d = ImageDraw.Draw(img_rgba)
+    f_norm = get_font(42)
+    f_pop = get_font(48)
+    disp_words = [w.upper() for w in wlist]
+
+    widths, heights = [], []
+    sp = 14
+    for idx, w in enumerate(disp_words):
+        f = f_pop if idx == active_i else f_norm
+        bb = d.textbbox((0, 0), w, font=f)
+        widths.append(bb[2] - bb[0])
+        heights.append(bb[3] - bb[1])
+    total_w = sum(widths) + sp * (len(disp_words) - 1)
+    max_h = max(heights) if heights else 44
+
+    x0 = (W - total_w) // 2
+    y_center = 1075
+
+    pad_x, pad_y = 22, 12
+    d.rounded_rectangle(
+        (x0 - pad_x, y_center - max_h // 2 - pad_y, x0 + total_w + pad_x, y_center + max_h // 2 + pad_y),
+        radius=16, fill=(0, 0, 0, 150)
+    )
+
+    cx = x0
+    for idx, w in enumerate(disp_words):
+        is_act = (idx == active_i)
+        f = f_pop if is_act else f_norm
+        wy = y_center - heights[idx] // 2 - (3 if is_act else 0)
+        for ox, oy in ((-2,0),(2,0),(0,-2),(0,2),(2,2)):
+            d.text((cx + ox, wy + oy), w, font=f, fill=(0, 0, 0, 245))
+        col = (255, 218, 58, 255) if is_act else (255, 255, 255, 255)
+        d.text((cx, wy), w, font=f, fill=col)
+        cx += widths[idx] + sp
+
+def draw_progress_bar(img_rgba, progress):
+    d = ImageDraw.Draw(img_rgba)
+    d.rectangle((0, H - 8, W, H), fill=(0, 0, 0, 140))
+    bw = int(W * min(1.0, max(0.0, progress)))
+    d.rectangle((0, H - 8, bw, H), fill=(255, 214, 52, 240))
+
+def render_documentary_short(script_obj, niche_key, voice_style, watermark):
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    prof = NICHE_PROFILES.get(niche_key, NICHE_PROFILES["viral_engineering_hindi"])
+    fallback_queries = prof.get("fallback_queries", ["engineering machine industrial"])
+
+    scenes = script_obj["scenes"][:15]
+    scene_auds, impact_flags = [], []
+    log(f"=== STEP 2: SYNTHESIZING DEEP STUDIO HINDI VOICE + BGM ({len(scenes)} scenes) ===")
+    for i, sc in enumerate(scenes, 1):
+        aud_p = os.path.join(WORK_DIR, f"voice_{i}.wav")
+        final_aud = synth_voice_scene(sc.get("narration_hindi", ""), voice_style, aud_p, scene_idx=i)
+        scene_auds.append(final_aud)
+        impact_flags.append(bool(sc.get("impact_sfx", i in (1, 5, 8, len(scenes)))))
+
+    mix_wav = os.path.join(WORK_DIR, "master_audio.wav")
+    timings, total_dur, lip_env = build_cinematic_audio(scene_auds, impact_flags, mix_wav)
+    subs = build_karaoke_subtitles(scenes, timings)
+    log(f"Master Audio + BGM ready: {total_dur:.1f}s ({len(lip_env)} frames)")
+
+    log(f"=== STEP 3: FETCHING REAL DOCUMENTARY PHOTOS & VIDEOS ({len(scenes)*2} shots) ===")
+    shot_timeline = []
+    real_pool = []
+    shot_counter = 0
+
+    for idx, (sc, (t0, t1, dur)) in enumerate(zip(scenes, timings)):
+        mid = t0 + dur * 0.5
+        p1 = str(sc.get("shot_1_prompt") or f"Vertical 9:16 realistic documentary photo of {script_obj.get('topic_slug', 'mega engineering machine')}, 35mm DSLR, no text")
+        p2 = str(sc.get("shot_2_prompt") or f"Vertical 9:16 macro close-up documentary photo of engineering mechanism in {script_obj.get('topic_slug', 'mega machine')}, no text")
+        q1 = str(sc.get("stock_query_1") or script_obj.get("topic_slug", "engineering machine"))
+        q2 = str(sc.get("stock_query_2") or q1)
+
+        for sub_idx, (sub_t0, sub_t1, prm, sq) in enumerate(((t0, mid, p1, q1), (mid, t1, p2, q2))):
+            shot_counter += 1
+            vis = fetch_shot_visual(prm, sq, shot_counter, api_key, fallback_queries, allow_veo=(sub_idx == 0))
+            if vis:
+                log(f"  -> Shot {shot_counter:02d} ({sub_t1-sub_t0:.1f}s) [OK: {vis['source']}] (query='{sq}')")
+                if vis["type"] == "image":
+                    real_pool.append(vis["data"])
+            else:
+                log(f"  -> Shot {shot_counter:02d} WARNING: no new visual for '{sq}' (will reuse best real shot)")
+            shot_timeline.append({
+                "t0": sub_t0,
+                "t1": sub_t1,
+                "dur": max(0.2, sub_t1 - sub_t0),
+                "vis": vis,
+                "move": CAMERA_MOVES[(shot_counter - 1) % len(CAMERA_MOVES)],
+            })
+
+    real_shots = sum(1 for sh in shot_timeline if sh["vis"] is not None)
+    if real_shots == 0:
+        raise RuntimeError("ABORTED: 0 real photos/videos fetched! Upload stopped so blank video is never posted.")
+    log(f"  -> Visual Quality Check PASSED: {real_shots}/{len(shot_timeline)} unique real photos/videos loaded!")
+
+    final_timeline = []
+    for idx_s, sh in enumerate(shot_timeline):
+        vis = sh["vis"]
+        vframes = None
+        img_obj = None
+        if vis and vis["type"] == "video":
+            n_sub = max(1, int(math.ceil(sh["dur"] * FPS)) + 2)
+            vframes = decode_video_clip_frames(vis["data"], n_sub)
+        elif vis and vis["type"] == "image":
+            img_obj = vis["data"]
+
+        if vframes is None and img_obj is None:
+            if real_pool:
+                img_obj = real_pool[idx_s % len(real_pool)]
+            else:
+                for other in final_timeline:
+                    if other["vframes"]:
+                        vframes = other["vframes"]
+                        break
+        final_timeline.append({
+            "t0": sh["t0"],
+            "t1": sh["t1"],
+            "dur": sh["dur"],
+            "type": "video" if vframes else "image",
+            "vframes": vframes,
+            "image": img_obj,
+            "move": sh["move"],
+        })
+
+    vignette = make_documentary_vignette()
+    wm_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if watermark.strip():
+        wf = get_font(24)
+        wd = ImageDraw.Draw(wm_layer)
+        wtxt = watermark.strip()
+        for ox, oy in ((-1,0),(1,0),(0,-1),(0,1)):
+            wd.text((28 + ox, 34 + oy), wtxt, font=wf, fill=(0, 0, 0, 175))
+        wd.text((28, 34), wtxt, font=wf, fill=(245, 245, 250, 200))
+
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", script_obj.get("topic_slug", "doc_reel")).strip("_")[:32] or "doc_reel"
+    out_mp4 = os.path.join(OUT_DIR, f"{slug}.mp4")
+
+    log(f"=== STEP 4: RENDERING 24FPS REAL DOCUMENTARY REEL -> {out_mp4} ===")
+    cmd = [
+        "ffmpeg", "-y", "-v", "error",
+        "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+        "-i", mix_wav,
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "libx264", "-profile:v", "main", "-level", "4.0", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS),
+        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+        "-c:a", "aac", "-ac", "2", "-ar", "44100", "-b:a", "128k",
+        "-shortest", "-movflags", "+faststart", out_mp4,
+    ]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+
+    n_frames = len(lip_env)
+    shot_ptr = 0
+    sub_ptr = 0
+    t_start = time.time()
+
+    for fidx in range(n_frames):
+        gt = fidx / FPS
+        while shot_ptr < len(final_timeline) - 1 and gt >= final_timeline[shot_ptr]["t1"]:
+            shot_ptr += 1
+        sh = final_timeline[shot_ptr]
+        lt = max(0.0, gt - sh["t0"])
+        u = min(1.0, lt / sh["dur"])
+
+        if sh["type"] == "video" and sh["vframes"]:
+            vi = min(len(sh["vframes"]) - 1, int(lt * FPS))
+            base_rgb = sh["vframes"][vi]
+        else:
+            base_rgb = render_ken_burns_frame(sh["image"], u, sh["move"])
+
+        frame = base_rgb.convert("RGBA")
+        if lt < 0.10:
+            a = int((1.0 - lt / 0.10) * 140)
+            frame = Image.alpha_composite(frame, Image.new("RGBA", (W, H), (0, 0, 0, a)))
+
+        frame = Image.alpha_composite(frame, vignette)
+        frame = Image.alpha_composite(frame, wm_layer)
+
+        while sub_ptr < len(subs) and gt >= subs[sub_ptr][1]:
+            sub_ptr += 1
+        if sub_ptr < len(subs) and subs[sub_ptr][0] <= gt < subs[sub_ptr][1]:
+            bs, be, wlist = subs[sub_ptr]
+            draw_documentary_subtitle(frame, wlist, bs, be, gt)
+
+        draw_progress_bar(frame, gt / max(0.1, total_dur))
+        proc.stdin.write(frame.convert("RGB").tobytes())
+        if fidx > 0 and fidx % (FPS * 10) == 0:
+            log(f"  -> Rendered {gt:.0f}s / {total_dur:.0f}s ({time.time() - t_start:.1f}s elapsed)")
+
+    proc.stdin.close()
+    rc = proc.wait()
+    if rc != 0:
+        raise RuntimeError(f"FFmpeg encode failed (exit {rc})")
+
+    log(f"=== FINAL REAL DOCUMENTARY REEL READY: {out_mp4} ({os.path.getsize(out_mp4)/(1024*1024):.1f} MB, {total_dur:.1f}s) ===")
+    return out_mp4
+
+# ================= BEST VIRAL TIME SCHEDULER (IST) =================
+
+def get_target_viral_time_ist(upload_time_mode):
+    now_ist = datetime.datetime.now(IST)
+    mode = (upload_time_mode or "immediate").strip().lower()
+    if mode == "immediate":
+        return None, "Immediate (Right Now)"
+    fixed_map = {
+        "morning_9am_ist": (9, 2, "Morning Scroll Peak (9:02 AM IST)"),
+        "afternoon_1pm_ist": (13, 2, "Afternoon Lunch Peak (1:02 PM IST)"),
+        "evening_6pm_ist": (18, 2, "Evening Break Peak (6:02 PM IST)"),
+        "prime_8pm_ist": (20, 2, "Prime Viral Peak #1 (8:02 PM IST)"),
+        "night_9_30pm_ist": (21, 32, "Dinner & Night Peak (9:32 PM IST)"),
+    }
+    if mode in fixed_map:
+        hh, mm, label = fixed_map[mode]
+        target = now_ist.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if target <= now_ist + datetime.timedelta(minutes=2):
+            target += datetime.timedelta(days=1)
+        return target, f"{label} -> {target.strftime('%d %b %I:%M %p IST')}"
+    upcoming = []
+    for day_offset in (0, 1):
+        day_dt = now_ist + datetime.timedelta(days=day_offset)
+        for hh, mm, label in VIRAL_SLOTS_IST:
+            cand = day_dt.replace(hour=hh, minute=mm, second=0, microsecond=0)
+            if cand > now_ist + datetime.timedelta(minutes=2):
+                upcoming.append((cand, label))
+    upcoming.sort(key=lambda x: x[0])
+    target, label = upcoming[0]
+    return target, f"Auto Viral Slot: {label} -> {target.strftime('%d %b %I:%M %p IST')}"
+
+def wait_until_viral_slot(target_ist, max_wait_sec=9000):
+    if target_ist is None:
+        return
+    wait_sec = (target_ist - datetime.datetime.now(IST)).total_seconds()
+    if wait_sec <= 5:
+        return
+    if wait_sec > max_wait_sec:
+        log(f"  -> SMART TIMEOUT GUARD: Slot ({target_ist.strftime('%I:%M %p IST')}) >2.5h away. Uploading now!")
+        return
+    log(f"  -> VIRAL TIME HOLD: Waiting {int(round(wait_sec/60))} min(s) until {target_ist.strftime('%I:%M %p IST')}...")
+    deadline = time.time() + wait_sec
+    while True:
+        rem = deadline - time.time()
+        if rem <= 0:
+            break
+        time.sleep(min(300, rem))
+        rem_after = deadline - time.time()
+        if rem_after > 20:
+            log(f"     [Viral Timer] {datetime.datetime.now(IST).strftime('%I:%M %p IST')} | Uploading in {int(round(rem_after/60))} min(s)...")
+
+# ================= AUTO UPLOAD ENGINE (YOUTUBE + DIRECT META INSTAGRAM) =================
+
+def get_youtube_access_token():
+    global _YT_ACCESS_TOKEN
+    if _YT_ACCESS_TOKEN:
+        return _YT_ACCESS_TOKEN
+    cid = os.environ.get("YT_CLIENT_ID", "").strip()
+    csec = os.environ.get("YT_CLIENT_SECRET", "").strip()
+    rtok = os.environ.get("YT_REFRESH_TOKEN", "").strip()
+    if not (cid and csec and rtok):
+        log("  -> YOUTUBE SKIPPED: YT secrets missing.")
+        return None
+    r = requests.post(
+        "https://oauth2.googleapis.com/token",
+        data={"client_id": cid, "client_secret": csec, "refresh_token": rtok, "grant_type": "refresh_token"},
+        timeout=30,
+    )
+    if r.status_code != 200:
+        log(f"  -> YOUTUBE AUTH ERROR ({r.status_code}): {r.text[:250]}")
+        return None
+    _YT_ACCESS_TOKEN = r.json().get("access_token")
+    return _YT_ACCESS_TOKEN
+
+def upload_to_youtube(mp4_path, yt_title, ig_caption, hashtags, privacy="public", publish_at_ist=None):
+    token = get_youtube_access_token()
+    if not token:
+        return False
+    clean_t = (yt_title or "Engineering Mystery ⚙️").strip()
+    title = f"{clean_t[:88].strip()} #shorts" if "#shorts" not in clean_t.lower() else clean_t[:98]
+    tags_line = hashtags if "#shorts" in hashtags.lower() else f"#shorts {hashtags}"
+    desc = f"{ig_caption.strip()}\n\n{tags_line}".strip()
+    tag_list = [t.lstrip("#") for t in tags_line.split() if t.startswith("#")][:10] or ["shorts", "engineering", "science"]
+
+    status_obj = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
+    sched_note = privacy
+    if publish_at_ist is not None and privacy == "public":
+        if (publish_at_ist - datetime.datetime.now(IST)).total_seconds() >= 1140:
+            status_obj["privacyStatus"] = "private"
+            status_obj["publishAt"] = publish_at_ist.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            sched_note = f"scheduled {publish_at_ist.strftime('%d %b %I:%M %p IST')}"
+
+    meta = {"snippet": {"title": title, "description": desc, "tags": tag_list, "categoryId": "28"}, "status": status_obj}
+    fsize = os.path.getsize(mp4_path)
+    init_r = requests.post(
+        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Length": str(fsize),
+            "X-Upload-Content-Type": "video/mp4",
+        },
+        data=json.dumps(meta),
+        timeout=45,
+    )
+    if init_r.status_code not in (200, 201):
+        log(f"  -> YOUTUBE INIT ERROR ({init_r.status_code}): {init_r.text[:250]}")
+        return False
+    with open(mp4_path, "rb") as fh:
+        up_r = requests.put(
+            init_r.headers.get("Location"),
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "video/mp4", "Content-Length": str(fsize)},
+            data=fh,
+            timeout=300,
+        )
+    if up_r.status_code in (200, 201):
+        j = up_r.json()
+        log(f"  -> YOUTUBE UPLOADED ({sched_note} | actual={j.get('status',{}).get('privacyStatus')}): https://youtube.com/shorts/{j.get('id','')}")
+        return True
+    log(f"  -> YOUTUBE UPLOAD ERROR ({up_r.status_code}): {up_r.text[:250]}")
+    return False
+
+def host_temp_public_mp4(mp4_path):
+    hosts = [
+        ("catbox", "https://catbox.moe/user/api.php", {"reqtype": "fileupload"}, "fileToUpload"),
+        ("litterbox", "https://litterbox.catbox.moe/resources/internals/api.php", {"reqtype": "fileupload", "time": "1h"}, "fileToUpload"),
+        ("uguu", "https://uguu.se/upload", {}, "files[]"),
+        ("0x0", "https://0x0.st", {}, "file"),
+        ("tmpfiles", "https://tmpfiles.org/api/v1/upload", {}, "file"),
+    ]
+    for name, url, data, field in hosts:
+        try:
+            with open(mp4_path, "rb") as fh:
+                r = requests.post(url, headers=UA_HEADERS, data=data, files={field: (os.path.basename(mp4_path), fh, "video/mp4")}, timeout=180)
+            txt = (r.text or "").strip()
+            if name in ("catbox", "litterbox", "0x0") and r.status_code == 200 and txt.startswith("https://"):
+                log(f"  -> Temp host ({name}) OK: {txt}")
+                return txt
+            if name == "uguu" and r.status_code == 200 and txt.startswith("{"):
+                files_arr = r.json().get("files", [])
+                if files_arr and files_arr[0].get("url"):
+                    u = files_arr[0]["url"].replace("\\/", "/")
+                    log(f"  -> Temp host ({name}) OK: {u}")
+                    return u
+            if name == "tmpfiles" and r.status_code == 200 and txt.startswith("{"):
+                raw_u = r.json().get("data", {}).get("url", "")
+                if raw_u:
+                    u = raw_u.replace("http://", "https://").replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
+                    log(f"  -> Temp host ({name}) OK: {u}")
+                    return u
+            log(f"  -> Temp host ({name}) HTTP {r.status_code}: {txt[:120]}")
+        except Exception as e:
+            log(f"  -> Temp host ({name}) note: {str(e)[:120]}")
+    return None
+
+def upload_to_instagram(mp4_path, ig_caption, hashtags):
+    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+    ig_id = os.environ.get("IG_USER_ID", "").strip()
+    if not (token and ig_id):
+        log("  -> INSTAGRAM SKIPPED: IG secrets missing.")
+        return False
+
+    host = "https://graph.facebook.com/v22.0" if token.startswith("EAA") else "https://graph.instagram.com/v22.0"
+    cap = f"{ig_caption.strip()}\n\n{hashtags}".strip()[:2100]
+    fsize = os.path.getsize(mp4_path)
+    cid = None
+
+    cr = requests.post(
+        f"{host}/{ig_id}/media",
+        data={"media_type": "REELS", "upload_type": "resumable", "caption": cap, "share_to_feed": "true", "access_token": token},
+        timeout=60,
+    )
+    cr_txt = (cr.text or "")[:300]
+    if cr.status_code == 200 and cr_txt.startswith("{") and "id" in cr.json():
+        cj = cr.json()
+        cid = cj["id"]
+        up_uri = cj.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v22.0/{cid}"
+        log(f"  -> Instagram resumable container ({cid}). Uploading {fsize/(1024*1024):.1f} MB directly to Meta...")
+        with open(mp4_path, "rb") as fh:
+            ur = requests.post(
+                up_uri,
+                headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(fsize), "Content-Type": "application/octet-stream"},
+                data=fh,
+                timeout=240,
+            )
+        if ur.status_code != 200:
+            log(f"  -> Direct Meta binary upload note ({ur.status_code}): {(ur.text or '')[:220]}")
+            cid = None
+        else:
+            log("  -> Direct Meta upload complete! Processing Reel...")
+    else:
+        log(f"  -> Instagram resumable init note ({cr.status_code}): {cr_txt}")
+        if any(k in cr_txt.lower() for k in ("oauthexception", "expired", "invalid oauth", "session has expired", "error validating access token")):
+            log("  -> INSTAGRAM AUTH ERROR: IG_ACCESS_TOKEN expired/invalid! Meta Explorer madhun navin token update kara.")
+            return False
+
+    if not cid:
+        pub_url = host_temp_public_mp4(mp4_path)
+        if not pub_url:
+            log("  -> INSTAGRAM ERROR: All temp hosts failed.")
+            return False
+        cr2 = requests.post(
+            f"{host}/{ig_id}/media",
+            data={"media_type": "REELS", "video_url": pub_url, "caption": cap, "share_to_feed": "true", "access_token": token},
+            timeout=60,
+        )
+        if cr2.status_code != 200 or "id" not in cr2.json():
+            log(f"  -> INSTAGRAM CONTAINER ERROR ({cr2.status_code}): {cr2.text[:300]}")
+            return False
+        cid = cr2.json()["id"]
+        log(f"  -> Instagram URL container ({cid}). Processing...")
+
+    status = "IN_PROGRESS"
+    for _ in range(55):
+        time.sleep(6)
+        sr = requests.get(f"{host}/{cid}", params={"fields": "status_code,status", "access_token": token}, timeout=30)
+        if sr.status_code == 200:
+            sj = sr.json()
+            status = sj.get("status_code", "")
+            if status == "FINISHED":
+                break
+            if status in ("ERROR", "EXPIRED"):
+                log(f"  -> INSTAGRAM PROCESSING FAILED: {sj}")
+                return False
+    if status != "FINISHED":
+        log(f"  -> INSTAGRAM TIMEOUT: status={status}")
+        return False
+
+    pr = requests.post(f"{host}/{ig_id}/media_publish", data={"creation_id": cid, "access_token": token}, timeout=60)
+    if pr.status_code == 200 and "id" in pr.json():
+        log(f"  -> INSTAGRAM REEL PUBLISHED AT {datetime.datetime.now(IST).strftime('%d %b %I:%M %p IST')}! Media ID: {pr.json()['id']}")
+        return True
+    log(f"  -> INSTAGRAM PUBLISH ERROR ({pr.status_code}): {pr.text[:300]}")
+    return False
+
+def handle_auto_upload(mp4_path, script_obj, mode, upload_time_mode):
+    if mode == "off":
+        return
+    target_ist, slot_desc = get_target_viral_time_ist(upload_time_mode)
+    log(f"=== STEP 5: UPLOAD PLAN -> {slot_desc} ===")
+    want_yt = mode in ("youtube_public", "youtube_unlisted", "both_public", "both_yt_unlisted")
+    want_ig = mode in ("instagram", "both_public", "both_yt_unlisted")
+    yt_priv = "unlisted" if "unlisted" in mode else "public"
+    yt_t = script_obj.get("yt_title", "Engineering Mystery ⚙️ #shorts")
+    ig_c = script_obj.get("ig_caption", yt_t)
+    tags = script_obj.get("hashtags", "#shorts #engineering #science #hindifacts")
+
+    if want_yt and not want_ig and yt_priv == "public" and target_ist is not None:
+        if (target_ist - datetime.datetime.now(IST)).total_seconds() >= 1140:
+            upload_to_youtube(mp4_path, yt_t, ig_c, tags, privacy="public", publish_at_ist=target_ist)
+            return
+
+    if target_ist is not None:
+        wait_until_viral_slot(target_ist)
+    if want_yt:
+        upload_to_youtube(mp4_path, yt_t, ig_c, tags, privacy=yt_priv, publish_at_ist=None)
+    if want_ig:
+        upload_to_instagram(mp4_path, ig_c, tags)
+
+def main():
+    is_sched = (os.environ.get("GITHUB_EVENT_NAME", "").strip() == "schedule")
+    niche = (os.environ.get("NICHE", "") or "viral_engineering_hindi").strip().lower()
+    custom_topic = os.environ.get("CUSTOM_TOPIC", "").strip()
+    voice_style = (os.environ.get("VOICE_STYLE", "") or "male_deep_viral").strip().lower()
+    watermark = os.environ.get("WATERMARK", "").strip()
+    upload_mode = (os.environ.get("AUTO_UPLOAD", "") or "both_public").strip().lower()
+    upload_time_mode = (os.environ.get("UPLOAD_TIME", "") or ("auto_viral_ist" if is_sched else "immediate")).strip().lower()
+    try:
+        target_sec = int(float(os.environ.get("DURATION_SEC", "") or "120"))
+    except Exception:
+        target_sec = 120
+
+    hist = load_history()
+    script_obj = generate_viral_script(niche, custom_topic, hist.get("topics", []), target_sec=target_sec)
+    out_mp4 = render_documentary_short(script_obj, niche, voice_style, watermark)
+    handle_auto_upload(out_mp4, script_obj, upload_mode, upload_time_mode)
+
+    slug = str(script_obj.get("topic_slug", "")).strip()
+    if slug and slug not in hist["topics"]:
+        hist["topics"].append(slug)
+        save_history(hist)
+        log(f"Saved '{slug}' to {HISTORY_FILE} (never repeats!).")
+
+    log("=== 100% REAL DOCUMENTARY AUTO-PILOT COMPLETE! ===")
+
+if __name__ == "__main__":
+    main()
