@@ -24,6 +24,10 @@ VIRAL_SLOTS_IST = [
 ]
 
 CUTAWAY_TEMPLATES = [
+    "bird_single_wire",
+    "bird_wing_short_circuit",
+    "water_tank_pipe_analogy",
+    "pressure_cooker_valve",
     "train_ohe_cutaway",
     "ceramic_insulator_arc",
     "jet_turbine_cross_section",
@@ -35,13 +39,15 @@ CUTAWAY_TEMPLATES = [
     "suspension_bridge_vectors",
     "reactor_cooling_loop",
     "tunnel_shield_cutter",
+    "electric_transformer_coil",
+    "ship_propeller_hull",
     "failsafe_circuit_breaker",
 ]
 
 NICHE_PROFILES = {
     "viral_engineering_hindi": {
         "label": "Mega-Engineering & Impossible Machine Mysteries (Hindi)",
-        "prompt_focus": "Mind-blowing real-world mega-engineering paradoxes in Trains & Indian Railways (25,000V OHE, wheels, couplings, brakes, tunnels), Airplanes & Helicopters (jet engines at 2,000°C, cabin pressure, wings, landing gear), Giant Ships & Submarines (deep-sea pressure, propellers, ballast), High-Voltage Transformers & Power Grids (4,00,000V live lines, substations), and Mega Dams.",
+        "prompt_focus": "Mind-blowing real-world mega-engineering paradoxes in Trains & Indian Railways (25,000V OHE, wheels, couplings, brakes, tunnels), Airplanes & Helicopters (jet engines at 2,000°C, cabin pressure, wings, landing gear), Giant Ships & Submarines (deep-sea pressure, propellers, ballast), High-Voltage Transformers & Power Grids (4,00,000V live lines, birds on wires, substations), and Mega Dams.",
         "tags": "#shorts #engineering #science #hindifacts #technology #reels",
         "tone": "enthusiastic, curious friend revealing mind-blowing real engineering secrets in crisp conversational Hindi",
     },
@@ -67,7 +73,6 @@ NICHE_PROFILES = {
 
 _CACHED_TEXT_MODELS = None
 _CACHED_TTS_MODELS = None
-_GEMINI_TTS_DEAD = False
 _YT_ACCESS_TOKEN = None
 _FONT_CACHE = {}
 
@@ -168,7 +173,7 @@ def sanitize_ascii(text):
             i += 1
     return re.sub(r"\s+", " ", "".join(out)).strip()
 
-# ================= STEP 1: GEMINI SCRIPT & TECHNICAL CUTAWAY DIRECTOR =================
+# ================= STEP 1: GEMINI SCRIPT & SCENE-MATCHED CUTAWAY DIRECTOR =================
 
 def discover_gemini_models(api_key):
     global _CACHED_TEXT_MODELS, _CACHED_TTS_MODELS
@@ -234,55 +239,72 @@ def generate_viral_script(niche_key, custom_topic, past_topics, target_sec=120):
 
     topic_rule = f'Use this exact topic: "{custom_topic}"' if custom_topic else (
         f"Invent 1 FRESH, real-world 'Kya Sach Mein?!' mega-engineering paradox in: {prof['prompt_focus']}. "
-        "Focus on an extreme real condition (e.g., 25,000V wire, 2,000°C jet turbine, 500-ton airplane landing, "
-        "deep-sea submarine pressure, 5,000-ton freight train coupling, or mega dam gates) where common sense says "
+        "Focus on an extreme real condition (e.g., 25,000V train wire, 2,000°C jet turbine, 500-ton airplane landing, "
+        "deep-sea submarine pressure, giant cargo ship propeller, mega dam gates, or 4,00,000V grid) where common sense says "
         "it should melt, explode, sink, or snap—yet real engineering saves it!"
         if is_eng else f"Invent 1 FRESH, ultra-viral topic in: {prof['prompt_focus']}"
     )
 
-    cutaway_list_str = "\n".join([f'   - "{t}"' for t in CUTAWAY_TEMPLATES])
+    template_guide = """EXACT VISUAL-TO-NARRATION MATCHING GUIDE (STRICTLY pick the template that LITERALLY depicts what the narrator is speaking about in that scene!):
+   - "bird_single_wire": Animated bird perched safely on ONE live high-voltage wire (equal potential, zero current through feet). USE whenever talking about birds sitting safely on one wire!
+   - "bird_wing_short_circuit": Large eagle/bird spreading wings touching TWO phase wires or tower arm with arc flash. USE whenever talking about bird/eagle touching two wires or short-circuit!
+   - "water_tank_pipe_analogy": Overhead water tank + valve + pipe water flow analogy. USE whenever explaining current/pressure via water tank & pipe analogy!
+   - "pressure_cooker_valve": Indian steel pressure cooker + rising steam & whistle safety valve analogy. USE whenever using pressure cooker / steam valve analogy!
+   - "train_ohe_cutaway": Electric locomotive + diamond pantograph + 25,000V overhead wire + rain + rail earthing.
+   - "ceramic_insulator_arc": Ribbed porcelain/ceramic disc insulators shedding rainwater & blocking current leak.
+   - "jet_turbine_cross_section": Cutaway turbofan jet engine + spinning blades + 2,000C combustion & cooling airflow.
+   - "submarine_pressure_hull": Double-hull submarine cross-section + inward deep-sea hydrostatic pressure arrows + sonar.
+   - "dam_radial_spillway": Concrete mega dam + surging reservoir water + curved Tainter radial gate & trunnion pivot.
+   - "high_voltage_tower_grid": 4,00,000V steel transmission lattice tower + 3-phase glowing lines.
+   - "aircraft_wing_airflow": Airplane airfoil wing cross-section + laminar airflow streamlines + lift force vectors.
+   - "gearbox_hydraulic_cutaway": Interlocking precision gears + reciprocating hydraulic actuator piston.
+   - "suspension_bridge_vectors": Suspension bridge twin towers + parabolic main cable + load distribution arrows.
+   - "reactor_cooling_loop": Reactor thermal core + control rods + closed-loop heat exchanger coolant circulation.
+   - "tunnel_shield_cutter": Underground Tunnel Boring Machine (TBM) rotating cutterhead + rock pressure vectors.
+   - "electric_transformer_coil": High-voltage transformer iron core + primary/secondary copper windings + magnetic flux.
+   - "ship_propeller_hull": Giant ship stern hull + spinning brass propeller blades + thrust & cavitation bubbles.
+   - "failsafe_circuit_breaker": Substation SF6 circuit breaker tripping open in milliseconds + live AC sine wave dropping to zero."""
 
     arch_rules = f"""STRICT 2-MINUTE ({target_sec} SECONDS) 8-BEAT VIRAL DOCUMENTARY SCRIPT RULES:
 1. Write EXACTLY {num_scenes} gripping scenes so total narration is **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!).
 2. Scene 1 (PARADOX HOOK): Start immediately with `"सोचो यार..."` or `"क्या आपने कभी गौर किया है यार..."` + concrete extreme numbers + `"सीधा साइंस तो यही कहेगा कि..."` + impossible question.
 3. Scene 2 (MYTH BUSTER): Destroy the wrong guess (`"बहुत से लोग सोचते हैं कि... पर यकीन मानो..."` with disaster chain in seconds/minutes).
 4. Scenes 3-4 (REAL VILLAIN + SECRET WEAPON): Name the real physics danger (`"यहां का असली विलेन है..."`) and reveal the authentic engineering mechanism!
-5. Scenes 5-7 (DESI ANALOGY + STEP-BY-STEP MECHANISM): Explain using a relatable Indian everyday object (`"ठीक जैसे..."` -> `"ठीक इसी तरह..."`) and break down the exact internal mechanics.
+5. Scenes 5-7 (DESI ANALOGY + STEP-BY-STEP MECHANISM): Explain using a relatable Indian everyday object (`"ठीक जैसे पानी की टंकी..."` or `"ठीक जैसे प्रेशर कुकर..."` -> `"ठीक इसी तरह..."`) and MATCH the visual_template (`water_tank_pipe_analogy` or `pressure_cooker_valve`)!
 6. Scene 8 (MAUT KA TWIST): Drop a deadlier what-if edge case (`"लेकिन यहीं पर छुपा है सबसे खतरनाक मौत का ट्विस्ट... मान लो अगर..."`).
-7. Scene 9 (BACKUP FAILSAFE): Reveal the secondary failsafe with hard numbers (`"1 मिलीसेकंड में"`, `"बिना बिजली के"`).
+7. Scene 9 (BACKUP FAILSAFE): Reveal the secondary failsafe with hard numbers (`"10 मिलीसेकंड में"`, `"बिना बिजली के"`).
 8. Scene 10 (PAYOFF + CTA): Tie both engineering marvels together + `"ऐसी ही रोमांचक इंजीनियरिंग जानने के लिए सब्सक्राइब ज़रूर करें!"`.
 9. STRICT ASCII RULE: "subtitle_hinglish", "top_title", "phase_tag", "metric_value", "metric_label", "callout_1", and "callout_2" MUST contain **ASCII English/Roman letters & digits ONLY** (zero Devanagari, zero emojis)!"""
 
-    visual_rules = f"""TECHNICAL CUTAWAY & INFOGRAPHIC SCHEMATIC RULES (ZERO STICKMEN / ZERO CARTOONS):
-For EVERY scene, pick a DIFFERENT "visual_template" (never repeat back-to-back!) strictly from this list:
-{cutaway_list_str}
-And provide crisp CAD HUD telemetry matching what is being explained in that scene:
-- "phase_tag": 2-word stage header (e.g. "01 PARADOX", "02 FAILURE", "03 PHYSICS", "04 MECHANISM", "08 TWIST", "09 FAILSAFE").
-- "metric_value": Big bold technical number for the HUD readout (e.g. "25,000 V", "2,000 C", "1,000 BAR", "1 MS TRIP", "500 TON").
-- "metric_label": Short 2-word unit/label under the number (e.g. "OHE VOLTAGE", "CORE HEAT", "HULL STRESS", "CUTOFF TIME").
-- "callout_1": Short 2-word CAD part label pointing to the upper component (e.g. "COPPER WIRE", "TURBINE BLADE", "PRESSURE HULL").
-- "callout_2": Short 2-word CAD part label pointing to the lower component (e.g. "CERAMIC DISC", "COOLING DUCT", "STEEL GROUND").
-- "danger_mode": true on myth/failure/twist/danger scenes (switches HUD to Red/Amber alert palette), false on engineering solution/safe scenes (Cyan/Gold blueprint palette).
+    visual_rules = f"""{template_guide}
+For EVERY scene include crisp CAD HUD fields that STRICTLY match the scene's narration & template:
+- "visual_template": Choose the BEST matching template from the 18 options above (never repeat the same template back-to-back!).
+- "phase_tag": 2-word stage tag (e.g. "01 PARADOX", "02 MYTH", "03 PHYSICS", "04 SECRET", "05 ANALOGY", "08 TWIST", "09 FAILSAFE").
+- "metric_value": Bold technical number (e.g. "400 KV", "0 VOLT DIFF", "2,000 C", "10 MS TRIP").
+- "metric_label": Short 2-word label (e.g. "LIVE WIRE", "SAFE PERCH", "WATER FLOW", "SF6 CUTOFF").
+- "callout_1": Short 2-word CAD label for upper part (e.g. "BIRD CLAWS", "WATER TANK", "COPPER COIL").
+- "callout_2": Short 2-word CAD label for lower part (e.g. "SINGLE WIRE", "CLOSED VALVE", "ARC FLASH").
+- "danger_mode": true on myth/failure/twist/danger scenes (Red/Amber HUD), false on safe/solution scenes (Cyan/Gold HUD).
 - "impact_sfx": true on the 3-4 most dramatic scenes (Hook, Secret Weapon, Twist, Finale), false otherwise."""
 
     example_json = """{
-  "topic_slug": "Train 25000V Wire Rain Mystery",
-  "top_title": "25,000V TRAIN PARADOX",
-  "yt_title": "तेज़ बारिश में 25,000V तार से Train में करंट क्यों नहीं फैलता? ⚡ #shorts",
-  "ig_caption": "सीधा साइंस तो यही कहेगा कि बारिश में पूरी Train को करंट लग जाना चाहिए! पर इंजीनियरों ने क्या कमाल किया है? 👇",
-  "hashtags": "#shorts #engineering #indianrailways #science #hindifacts",
+  "topic_slug": "Birds On 400kV High Voltage Wire",
+  "top_title": "400,000V WIRE MYSTERY",
+  "yt_title": "4 लाख वोल्ट के नंगे तार पर पक्षी बिना झटके कैसे बैठते हैं? ⚡ #shorts",
+  "ig_caption": "सीधा साइंस तो यही कहेगा कि पक्षी पल भर में राख हो जाने चाहिए! पर ऐसा क्यों नहीं होता? 👇",
+  "hashtags": "#shorts #engineering #science #hindifacts #electricity",
   "scenes": [
     {
-      "visual_template": "train_ohe_cutaway",
+      "visual_template": "bird_single_wire",
       "phase_tag": "01 PARADOX",
-      "metric_value": "25,000 V",
-      "metric_label": "LIVE OHE WIRE",
-      "callout_1": "PANTOGRAPH ARM",
-      "callout_2": "STEEL ROOF",
+      "metric_value": "400,000 V",
+      "metric_label": "LIVE GRID WIRE",
+      "callout_1": "BIRD ON WIRE",
+      "callout_2": "EQUAL POTENTIAL",
       "danger_mode": true,
       "impact_sfx": true,
-      "narration_hindi": "सोचो यार, मूसलाधार बारिश हो रही है और एक लोहे की ट्रेन के ठीक ऊपर 25,000 वोल्ट का खुला तार छू रहा है। सीधा साइंस तो यही कहेगा कि पानी से करंट फैल जाएगा, पर यात्रियों को झटका लगता क्यों नहीं?",
-      "subtitle_hinglish": "Socho yaar, tez baarish me 25,000V taar se Train me current kyun nahi failta?"
+      "narration_hindi": "क्या आपने कभी गौर किया है यार कि चार लाख वोल्ट के नंगे बिजली के तारों पर पक्षी आराम से बैठे रहते हैं? सीधा साइंस तो यही कहेगा कि उन्हें भुन जाना चाहिए, पर ऐसा क्यों नहीं होता?",
+      "subtitle_hinglish": "Kya aapne gaur kiya hai 4 lakh volt ke taar par pakshi aaram se kaise baithte hain?"
     }
   ]
 }"""
@@ -299,7 +321,7 @@ NEVER repeat these past topics: [{avoid_list}].
 
 Also return:
 - "topic_slug": Short unique English topic name (3-6 words).
-- "top_title": Clean 2-3 word ALL-CAPS header (e.g. "25,000V TRAIN", "2,000C TURBINE", "DEEP SUBMARINE").
+- "top_title": Clean 2-3 word ALL-CAPS header.
 - "yt_title": Scroll-stopping Hindi/Hinglish YouTube Shorts title (42-68 chars) + 1 emoji + #shorts.
 - "ig_caption": 2-line engaging Hinglish caption with a comment-bait question.
 - "hashtags": 5 focused hashtags starting with {prof['tags']}.
@@ -335,9 +357,38 @@ Return ONLY valid JSON matching this schema:
 
     raise RuntimeError("Gemini script generation failed on all models. Check GEMINI_API_KEY.")
 
-# ================= STEP 2: DEEP CINEMATIC HINDI STORYTELLER VOICE + STUDIO MASTERING =================
+# ================= STEP 2: 100% CONSISTENT SINGLE-VOICE ENGINE (ZERO MID-VIDEO VOICE SWITCH!) =================
 
-def try_elevenlabs_tts(text_hindi, voice_style, out_path):
+def apply_studio_voice_fx(in_path, out_wav, voice_style, engine_used):
+    is_female = ("female" in voice_style)
+    if engine_used == "elevenlabs":
+        af = "aresample=44100,highpass=f=75,acompressor=threshold=-16dB:ratio=2.5:attack=10:release=110"
+    elif engine_used == "gemini_tts":
+        af = (
+            "aresample=44100,highpass=f=85,treble=g=2:f=4000,acompressor=threshold=-16dB:ratio=2.8:attack=10:release=110"
+            if is_female else
+            "aresample=44100,highpass=f=65,bass=g=4:f=115,equalizer=f=420:t=q:w=1.4:g=-2,treble=g=2.5:f=3800,acompressor=threshold=-16dB:ratio=3:attack=8:release=100"
+        )
+    elif engine_used == "edge_tts":
+        if is_female:
+            af = "aresample=44100,highpass=f=85,treble=g=2:f=4000,acompressor=threshold=-16dB:ratio=2.8:attack=8:release=110"
+        else:
+            af = "aresample=44100,asetrate=44100*0.93,aresample=44100,atempo=1.08,highpass=f=65,bass=g=4.5:f=115,equalizer=f=420:t=q:w=1.4:g=-2.5,treble=g=3:f=3800,acompressor=threshold=-16dB:ratio=3:attack=8:release=100"
+    else:
+        if is_female:
+            af = "aresample=44100,highpass=f=85,treble=g=2:f=4000,acompressor=threshold=-16dB:ratio=3:attack=8:release=100"
+        else:
+            af = "aresample=44100,asetrate=44100*0.86,aresample=44100,atempo=1.16,highpass=f=65,bass=g=5:f=115,treble=g=3:f=3600,acompressor=threshold=-16dB:ratio=3:attack=8:release=100"
+
+    p = subprocess.run([
+        "ffmpeg", "-y", "-v", "error", "-i", in_path,
+        "-vn", "-ac", "1", "-ar", "44100", "-af", af, out_wav
+    ], capture_output=True)
+    if p.returncode == 0 and os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1000:
+        return out_wav
+    return in_path
+
+def synth_one_elevenlabs(text_hindi, voice_style, out_path):
     el_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     if not el_key:
         return False
@@ -358,18 +409,16 @@ def try_elevenlabs_tts(text_hindi, voice_style, out_path):
         if r.status_code == 200 and len(r.content) > 1500:
             open(out_path, "wb").write(r.content)
             return True
-    except Exception as e:
-        log(f"  -> ElevenLabs note: {e}")
+    except Exception:
+        pass
     return False
 
-def try_gemini_native_tts(text_hindi, voice_style, out_wav):
-    global _GEMINI_TTS_DEAD
-    if _GEMINI_TTS_DEAD or not _CACHED_TTS_MODELS:
+def synth_one_gemini_tts(text_hindi, voice_style, out_wav):
+    if not _CACHED_TTS_MODELS:
         return False
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         return False
-
     vname = "Aoede" if "female" in voice_style else "Charon"
     clean_text = str(text_hindi or "").strip()
     if not clean_text:
@@ -383,108 +432,113 @@ def try_gemini_native_tts(text_hindi, voice_style, out_wav):
         },
     }).encode("utf-8")
 
-    hit_fail = 0
-    for m in _CACHED_TTS_MODELS:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
-            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            for part in data.get("candidates", [{}])[0].get("content", {}).get("parts", []):
-                idata = part.get("inlineData") or part.get("inline_data")
-                if idata and idata.get("data"):
-                    raw = base64.b64decode(idata["data"])
-                    mime = str(idata.get("mimeType") or idata.get("mime_type") or "").lower()
-                    if raw[:4] == b"RIFF" or "wav" in mime or "mpeg" in mime or "mp3" in mime:
-                        open(out_wav, "wb").write(raw)
-                    else:
-                        sr_m = re.search(r"rate=(\d+)", mime)
-                        pcm_sr = int(sr_m.group(1)) if sr_m else 24000
-                        with wave.open(out_wav, "wb") as wf:
-                            wf.setnchannels(1)
-                            wf.setsampwidth(2)
-                            wf.setframerate(pcm_sr)
-                            wf.writeframes(raw[:len(raw) - (len(raw) % 2)])
-                    if os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1500:
-                        return True
-        except urllib.error.HTTPError as e:
-            hit_fail += 1
-            log(f"  -> Gemini TTS ({m}) HTTP {e.code}")
-        except Exception as e:
-            hit_fail += 1
-            log(f"  -> Gemini TTS ({m}) note: {str(e)[:90]}")
-    if hit_fail >= len(_CACHED_TTS_MODELS):
-        _GEMINI_TTS_DEAD = True
+    for attempt in range(3):
+        got_429 = False
+        for m in _CACHED_TTS_MODELS:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
+                req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                for part in data.get("candidates", [{}])[0].get("content", {}).get("parts", []):
+                    idata = part.get("inlineData") or part.get("inline_data")
+                    if idata and idata.get("data"):
+                        raw = base64.b64decode(idata["data"])
+                        mime = str(idata.get("mimeType") or idata.get("mime_type") or "").lower()
+                        if raw[:4] == b"RIFF" or "wav" in mime or "mpeg" in mime or "mp3" in mime:
+                            open(out_wav, "wb").write(raw)
+                        else:
+                            sr_m = re.search(r"rate=(\d+)", mime)
+                            pcm_sr = int(sr_m.group(1)) if sr_m else 24000
+                            with wave.open(out_wav, "wb") as wf:
+                                wf.setnchannels(1)
+                                wf.setsampwidth(2)
+                                wf.setframerate(pcm_sr)
+                                wf.writeframes(raw[:len(raw) - (len(raw) % 2)])
+                        if os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1500:
+                            return True
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    got_429 = True
+                log(f"  -> Gemini TTS ({m}) HTTP {e.code}")
+            except Exception as e:
+                log(f"  -> Gemini TTS ({m}) note: {str(e)[:80]}")
+        if got_429 and attempt < 2:
+            wait_s = 22 * (attempt + 1)
+            log(f"  -> Gemini TTS RPM cooldown: waiting {wait_s}s to keep SAME Charon voice...")
+            time.sleep(wait_s)
+        else:
+            break
     return False
 
-def apply_studio_voice_fx(in_path, out_wav, voice_style, engine_used):
-    is_female = ("female" in voice_style)
-    if engine_used == "elevenlabs":
-        af = "aresample=44100,highpass=f=75,acompressor=threshold=-16dB:ratio=2.5:attack=10:release=110"
-    elif engine_used == "gemini_tts":
-        af = (
-            "aresample=44100,highpass=f=85,treble=g=2:f=4000,acompressor=threshold=-16dB:ratio=2.8:attack=10:release=110"
-            if is_female else
-            "aresample=44100,highpass=f=65,bass=g=4:f=115,equalizer=f=420:t=q:w=1.4:g=-2,treble=g=2.5:f=3800,acompressor=threshold=-16dB:ratio=3:attack=8:release=100"
-        )
-    elif engine_used == "edge_tts":
-        if is_female:
-            af = "aresample=44100,asetrate=44100*0.97,aresample=44100,atempo=1.03,highpass=f=85,treble=g=2.5:f=4000,acompressor=threshold=-16dB:ratio=3:attack=8:release=110"
-        else:
-            af = "aresample=44100,asetrate=44100*0.86,aresample=44100,atempo=1.16,highpass=f=60,bass=g=6.5:f=115,equalizer=f=450:t=q:w=1.5:g=-3.5,treble=g=3.5:f=3800,acompressor=threshold=-16dB:ratio=3.5:attack=8:release=100"
-    else:
-        if is_female:
-            af = "aresample=44100,asetrate=44100*0.96,aresample=44100,atempo=1.05,highpass=f=85,treble=g=2:f=4000,acompressor=threshold=-16dB:ratio=3:attack=8:release=100"
-        else:
-            af = "aresample=44100,asetrate=44100*0.77,aresample=44100,atempo=1.30,highpass=f=60,bass=g=7:f=110,equalizer=f=480:t=q:w=1.5:g=-4,treble=g=3.5:f=3600,acompressor=threshold=-16dB:ratio=3.5:attack=8:release=100"
-
-    p = subprocess.run([
-        "ffmpeg", "-y", "-v", "error", "-i", in_path,
-        "-vn", "-ac", "1", "-ar", "44100", "-af", af, out_wav
-    ], capture_output=True)
-    if p.returncode == 0 and os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1000:
-        return out_wav
-    return in_path
-
-def synth_voice_scene(text_hindi, voice_style, out_wav, scene_idx=1):
-    raw_tmp = out_wav + ".raw.audio"
-    engine_used = None
-
-    if try_elevenlabs_tts(text_hindi, voice_style, raw_tmp):
-        engine_used = "elevenlabs"
-
-    if not engine_used and try_gemini_native_tts(text_hindi, voice_style, raw_tmp):
-        engine_used = "gemini_tts"
-
-    if not engine_used:
-        candidates = (
-            [("hi-IN-SwaraNeural", "+4%", "-2Hz")]
-            if "female" in voice_style else
-            [("hi-IN-ArjunNeural", "+2%", "-8Hz"), ("hi-IN-MadhurNeural", "+2%", "-10Hz")]
-        )
-        try:
-            import edge_tts
-            for v_id, v_rate, v_pitch in candidates:
+def synth_one_edge_tts(text_hindi, voice_style, out_path):
+    candidates = (
+        [("hi-IN-SwaraNeural", "+6%", "-1Hz")]
+        if "female" in voice_style else
+        [("hi-IN-MadhurNeural", "+8%", "-3Hz"), ("hi-IN-ArjunNeural", "+6%", "-3Hz")]
+    )
+    try:
+        import edge_tts
+        for v_id, v_rate, v_pitch in candidates:
+            for _ in range(2):
                 try:
                     async def _run():
                         comm = edge_tts.Communicate(text_hindi, v_id, rate=v_rate, pitch=v_pitch)
-                        await comm.save(raw_tmp)
+                        await comm.save(out_path)
                     asyncio.run(_run())
-                    if os.path.isfile(raw_tmp) and os.path.getsize(raw_tmp) > 800:
-                        engine_used = "edge_tts"
-                        break
+                    if os.path.isfile(out_path) and os.path.getsize(out_path) > 800:
+                        return True
                 except Exception:
-                    continue
-        except Exception as e:
-            log(f"  -> edge-tts note: {str(e)[:100]}")
+                    time.sleep(1.5)
+    except Exception as e:
+        log(f"  -> edge-tts note: {str(e)[:90]}")
+    return False
 
-    if not engine_used:
-        from gtts import gTTS
-        gTTS(text=text_hindi, lang="hi", slow=False).save(raw_tmp)
-        engine_used = "gtts"
+def synth_all_scenes_consistent_voice(scenes, voice_style):
+    engines = []
+    if os.environ.get("ELEVENLABS_API_KEY", "").strip():
+        engines.append("elevenlabs")
+    if _CACHED_TTS_MODELS:
+        engines.append("gemini_tts")
+    engines.append("edge_tts")
+    engines.append("gtts")
 
-    log(f"  -> Scene {scene_idx} Voice OK [Engine: {engine_used} + Studio Deep Baritone FX]")
-    return apply_studio_voice_fx(raw_tmp, out_wav, voice_style, engine_used)
+    for eng in engines:
+        log(f"=== STEP 2: SYNTHESIZING ALL {len(scenes)} SCENES WITH LOCKED VOICE ENGINE [{eng}] ===")
+        out_files = []
+        ok_all = True
+        for i, sc in enumerate(scenes, 1):
+            txt = str(sc.get("narration_hindi") or "").strip()
+            raw_p = os.path.join(WORK_DIR, f"raw_{eng}_{i}.audio")
+            wav_p = os.path.join(WORK_DIR, f"voice_{eng}_{i}.wav")
+
+            if eng == "elevenlabs":
+                ok = synth_one_elevenlabs(txt, voice_style, raw_p)
+            elif eng == "gemini_tts":
+                ok = synth_one_gemini_tts(txt, voice_style, raw_p)
+                if ok and i < len(scenes):
+                    time.sleep(2.5)
+            elif eng == "edge_tts":
+                ok = synth_one_edge_tts(txt, voice_style, raw_p)
+            else:
+                from gtts import gTTS
+                gTTS(text=txt, lang="hi", slow=False).save(raw_p)
+                ok = os.path.isfile(raw_p) and os.path.getsize(raw_p) > 500
+
+            if not ok:
+                log(f"  -> Engine [{eng}] stopped at Scene {i}. Switching ALL scenes cleanly to next engine so voice NEVER changes mid-video!")
+                ok_all = False
+                break
+
+            final_wav = apply_studio_voice_fx(raw_p, wav_p, voice_style, eng)
+            out_files.append(final_wav)
+            log(f"  -> Scene {i:02d}/{len(scenes)} OK [LOCKED: {eng}]")
+
+        if ok_all and len(out_files) == len(scenes):
+            log(f"  -> VOICE LOCK VERIFIED: 100% consistent [{eng}] across all {len(scenes)} scenes!")
+            return out_files, eng
+
+    raise RuntimeError("All TTS engines failed!")
 
 def read_pcm_mono(path, sr=44100):
     p = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True)
@@ -519,7 +573,7 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
         peak = max((abs(x) for x in trimmed), default=1) or 1
         gain = min(2.4, 24800.0 / peak)
         norm = array.array("h", [max(-30000, min(30000, int(x * gain))) for x in trimmed])
-        seg = norm + array.array("h", [0] * int(sr * 0.22))
+        seg = norm + array.array("h", [0] * int(sr * 0.18))
         dur = len(seg) / sr
         timings.append((cur_t, cur_t + dur, dur))
         full_voice.extend(seg)
@@ -579,7 +633,7 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
             b_peak = max((abs(x) for x in raw_bgm), default=1) or 1
             b_norm = 20000.0 / b_peak
             bgm_pcm = array.array("h", [max(-30000, min(30000, int(x * b_norm))) for x in raw_bgm])
-            log(f"  -> CUSTOM BGM LOADED: '{custom_bgm_path}' ({len(raw_bgm)/sr:.1f}s) with smooth voice auto-ducking!")
+            log(f"  -> CUSTOM BGM LOADED: '{custom_bgm_path}' ({len(raw_bgm)/sr:.1f}s)")
 
     out_pcm = array.array("h", [0] * total_s)
     two_pi = 2.0 * math.pi
@@ -595,7 +649,6 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
             v = full_voice[i] + bgm_pcm[i % blen] * duck + sfx[i]
             out_pcm[i] = 32000 if v > 32000 else (-32000 if v < -32000 else int(v))
     else:
-        log("  -> Using clean Documentary Tech Underscore (upload 'bgm.mp3' in repo for custom music!).")
         prog = [
             (220.00, 261.63, 329.63, 440.00),
             (174.61, 220.00, 261.63, 349.23),
@@ -633,7 +686,7 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
 
     return timings, total_dur, lip_env
 
-# ================= STEP 3: 24FPS TECHNICAL CUTAWAY & ENGINEERING INFOGRAPHIC ENGINE =================
+# ================= STEP 3: 18-TEMPLATE SCENE-MATCHED TECHNICAL CUTAWAY ENGINE =================
 
 def make_cad_blueprint_bg(danger=False):
     bg = Image.new("RGBA", (W, H), (7, 11, 18, 255))
@@ -654,9 +707,9 @@ def make_cad_blueprint_bg(danger=False):
     for y in range(0, H, 30):
         d.line([(0, y), (W, y)], fill=grid_major if y % 120 == 0 else grid_minor, width=1)
 
-    accent = (255, 78, 72, 165) if danger else (46, 212, 255, 165)
+    accent = (255, 78, 72, 255) if danger else (46, 212, 255, 255)
     vx0, vy0, vx1, vy1 = 30, 295, W - 30, 965
-    d.rounded_rectangle((vx0, vy0, vx1, vy1), radius=20, fill=(9, 14, 24, 155), outline=(45, 65, 92, 170), width=2)
+    d.rounded_rectangle((vx0, vy0, vx1, vy1), radius=20, fill=(9, 14, 24, 255), outline=(45, 65, 92, 255), width=2)
     cl = 26
     for (cx, cy, dx, dy) in ((vx0, vy0, 1, 1), (vx1, vy0, -1, 1), (vx0, vy1, 1, -1), (vx1, vy1, -1, -1)):
         d.line([(cx, cy), (cx + dx * cl, cy)], fill=accent, width=4)
@@ -699,12 +752,13 @@ def draw_cad_callout(draw, target_pt, box_pt, text, col):
     draw.line([target_pt, (mid_x, target_pt[1]), (anchor_x, anchor_y)], fill=col, width=2)
     draw.ellipse((target_pt[0] - 5, target_pt[1] - 5, target_pt[0] + 5, target_pt[1] + 5), fill=col)
     draw.rounded_rectangle((x0, y0, x0 + tw + pad_x * 2, y0 + th + pad_y * 2), radius=8,
-                           fill=(10, 16, 28, 225), outline=col, width=2)
+                           fill=(10, 16, 28, 255), outline=col, width=2)
     draw.text((x0 + pad_x, y0 + pad_y - 1), txt, font=f, fill=(240, 248, 255, 255))
 
 def draw_hud_header(img, top_title, phase_tag, metric_val, metric_lbl, danger, local_t, lip_val):
     d = ImageDraw.Draw(img)
     accent = (255, 82, 72, 255) if danger else (52, 218, 255, 255)
+    pill_bg = (54, 18, 22, 255) if danger else (14, 42, 62, 255)
     gold = (255, 210, 62, 255)
 
     t_txt = sanitize_ascii(top_title).upper()[:24]
@@ -712,34 +766,41 @@ def draw_hud_header(img, top_title, phase_tag, metric_val, metric_lbl, danger, l
     bb = d.textbbox((0, 0), t_txt, font=ft)
     tw = bb[2] - bb[0]
     d.text(((W - tw) // 2, 46), t_txt, font=ft, fill=(245, 250, 255, 255))
-    d.rectangle(((W - min(420, tw + 40)) // 2, 96, (W + min(420, tw + 40)) // 2, 100), fill=accent)
+    d.rectangle(((W - min(440, tw + 40)) // 2, 96, (W + min(440, tw + 40)) // 2, 100), fill=accent)
 
     ease = min(1.0, local_t / 0.25)
     slide = int((1.0 - ease) * -18)
     cy0, cy1 = 126 + slide, 266 + slide
 
-    d.rounded_rectangle((30, cy0, 348, cy1), radius=16, fill=(13, 20, 34, 225), outline=(45, 68, 96, 200), width=2)
-    ptag = sanitize_ascii(phase_tag or "SYSTEM ANALYSIS").upper()[:18]
-    d.rounded_rectangle((46, cy0 + 16, 240, cy0 + 48), radius=8, fill=(accent[0], accent[1], accent[2], 42), outline=accent, width=2)
-    d.text((58, cy0 + 21), ptag, font=get_font(19, mono=True), fill=accent)
-    d.text((48, cy0 + 62), "LIVE TELEMETRY", font=get_font(16, mono=True), fill=(145, 168, 196, 220))
+    d.rounded_rectangle((30, cy0, 348, cy1), radius=16, fill=(13, 20, 34, 255), outline=(45, 68, 96, 255), width=2)
+    ptag = sanitize_ascii(phase_tag or "SYSTEM ANALYSIS").upper()[:16]
+    fp = get_font(19, mono=True)
+    pbb = d.textbbox((0, 0), ptag, font=fp)
+    pw = min(280, (pbb[2] - pbb[0]) + 24)
+    d.rounded_rectangle((46, cy0 + 16, 46 + pw, cy0 + 48), radius=8, fill=pill_bg, outline=accent, width=2)
+    d.text((58, cy0 + 21), ptag, font=fp, fill=(255, 245, 235, 255))
+    d.text((48, cy0 + 62), "LIVE TELEMETRY", font=get_font(16, mono=True), fill=(150, 175, 205, 255))
     for bi in range(14):
         bx = 48 + bi * 19
         bh = int(10 + 34 * (0.25 + 0.75 * lip_val) * abs(math.sin(local_t * 7.5 + bi * 0.65)))
         bcol = accent if bi % 2 == 0 else gold
         d.rounded_rectangle((bx, cy1 - 16 - bh, bx + 12, cy1 - 16), radius=4, fill=bcol)
 
-    d.rounded_rectangle((366, cy0, W - 30, cy1), radius=16, fill=(13, 20, 34, 225), outline=accent, width=2)
-    mval = sanitize_ascii(metric_val or "100% SAFE").upper()[:12]
+    d.rounded_rectangle((366, cy0, W - 30, cy1), radius=16, fill=(13, 20, 34, 255), outline=accent, width=2)
+    mval = sanitize_ascii(metric_val or "100% SAFE").upper()[:14]
     mlbl = sanitize_ascii(metric_lbl or "SPEC VALUE").upper()[:18]
-    fm = get_font(44)
+    fsize = 42
+    fm = get_font(fsize)
+    while d.textbbox((0, 0), mval, font=fm)[2] > 296 and fsize > 24:
+        fsize -= 4
+        fm = get_font(fsize)
     mbb = d.textbbox((0, 0), mval, font=fm)
-    mw = mbb[2] - mbb[0]
-    d.text((366 + (324 - mw) // 2, cy0 + 24), mval, font=fm, fill=gold if not danger else (255, 105, 88, 255))
+    mw, mh = mbb[2] - mbb[0], mbb[3] - mbb[1]
+    d.text((366 + (324 - mw) // 2, cy0 + 22 + (44 - mh) // 2), mval, font=fm, fill=gold if not danger else (255, 110, 92, 255))
     fl = get_font(18, mono=True)
     lbb = d.textbbox((0, 0), mlbl, font=fl)
     lw = lbb[2] - lbb[0]
-    d.text((366 + (324 - lw) // 2, cy0 + 88), mlbl, font=fl, fill=(190, 212, 236, 235))
+    d.text((366 + (324 - lw) // 2, cy0 + 88), mlbl, font=fl, fill=(195, 218, 240, 255))
 
 def render_cutaway_diagram(bg_img, template_name, callout_1, callout_2, danger, local_t, scene_dur, global_t, impact=False):
     gw, gh = W // 4, H // 4
@@ -758,7 +819,111 @@ def render_cutaway_diagram(bg_img, template_name, callout_1, callout_2, danger, 
     cx, cy = W // 2, 635
     pt1, pt2 = (cx, 495), (cx, 775)
 
-    if template_name == "train_ohe_cutaway":
+    if template_name == "bird_single_wire":
+        wy = 695
+        fd.line([(55, wy), (W - 55, wy)], fill=gold, width=8)
+        for pi in range(6):
+            px = 65 + ((global_t * 260 + pi * 105) % (W - 130))
+            fd.ellipse((px - 7, wy - 7, px + 7, wy + 7), fill=accent)
+        fd.line([(55, 845), (W - 55, 845)], fill=(65, 95, 130, 170), width=4)
+        bob = math.sin(global_t * 3.5) * 4
+        bx, by = cx, wy - 8 + bob
+        gd.ellipse(((bx - 130)//4, (by - 155)//4, (bx + 130)//4, (by + 30)//4), fill=glow_acc)
+        for fx in (bx - 24, bx + 24):
+            fd.line([(fx, by - 40), (fx, wy)], fill=gold, width=6)
+            fd.ellipse((fx - 10, wy - 6, fx + 10, wy + 10), fill=cyan, outline=gold, width=2)
+        tail_w = math.sin(global_t * 4.2) * 8
+        fd.polygon([(bx - 65, by - 75), (bx - 165, by - 35 + tail_w), (bx - 150, by - 12 + tail_w), (bx - 55, by - 48)],
+                   fill=(24, 36, 56, 255), outline=cyan, width=4)
+        fd.ellipse((bx - 88, by - 135, bx + 78, by - 35), fill=(32, 46, 70, 255), outline=gold, width=4)
+        fd.arc((bx - 55, by - 115, bx + 55, by - 45), 10, 195, fill=cyan, width=4)
+        hx, hy = bx + 64, by - 140 + math.sin(global_t * 2.5) * 4
+        fd.ellipse((hx - 36, hy - 36, hx + 36, hy + 36), fill=(32, 46, 70, 255), outline=gold, width=4)
+        fd.polygon([(hx + 32, hy - 10), (hx + 72, hy - 2), (hx + 32, hy + 12)], fill=gold)
+        if (global_t % 3.4) < 3.25:
+            fd.ellipse((hx + 6, hy - 14, hx + 20, hy), fill=cyan)
+        fd.line([(bx - 90, wy + 34), (bx + 90, wy + 34)], fill=cyan, width=3)
+        for dx in (-24, 24):
+            fd.line([(bx + dx, wy + 12), (bx + dx, wy + 34)], fill=cyan, width=2)
+        pt1, pt2 = (hx, hy - 10), (bx - 24, wy)
+
+    elif template_name == "bird_wing_short_circuit":
+        y_top, y_bot = 545, 765
+        fd.line([(55, y_top), (W - 55, y_top)], fill=red, width=7)
+        fd.line([(55, y_bot), (W - 55, y_bot)], fill=gold, width=7)
+        flap = math.sin(global_t * 9.0) * 18
+        gd.ellipse(((cx - 210)//4, (cy - 140)//4, (cx + 210)//4, (cy + 140)//4), fill=(255, 65, 50, 195))
+        fd.ellipse((cx - 42, cy - 55, cx + 42, cy + 55), fill=(36, 22, 28, 255), outline=gold, width=4)
+        fd.ellipse((cx - 22, cy - 88, cx + 22, cy - 46), fill=(36, 22, 28, 255), outline=gold, width=3)
+        fd.polygon([(cx + 18, cy - 72), (cx + 42, cy - 64), (cx + 18, cy - 56)], fill=gold)
+        lw_tip = (cx - 215, y_top + 4 + flap * 0.4)
+        rw_tip = (cx + 215, y_bot - 4 - flap * 0.4)
+        fd.polygon([(cx - 28, cy - 20), (cx - 120, cy - 85), lw_tip, (cx - 145, cy + 12), (cx - 32, cy + 25)],
+                   fill=(42, 24, 30, 255), outline=red, width=4)
+        fd.polygon([(cx + 28, cy - 20), (cx + 145, cy - 10), rw_tip, (cx + 120, cy + 85), (cx + 32, cy + 25)],
+                   fill=(42, 24, 30, 255), outline=red, width=4)
+        bolt = [lw_tip]
+        for k in range(1, 9):
+            u = k / 9.0
+            bx_p = lw_tip[0] + (rw_tip[0] - lw_tip[0]) * u
+            by_p = lw_tip[1] + (rw_tip[1] - lw_tip[1]) * u + math.sin(global_t * 42 + k * 2.7) * 20
+            bolt.append((bx_p, by_p))
+        bolt.append(rw_tip)
+        fd.line(bolt, fill=(255, 245, 160, 255), width=6)
+        for sp_pt in (lw_tip, rw_tip):
+            for s in range(6):
+                sa = global_t * 18 + s * 1.05
+                sl = 24 + (s % 3) * 14
+                fd.line([sp_pt, (sp_pt[0] + math.cos(sa)*sl, sp_pt[1] + math.sin(sa)*sl)], fill=red, width=3)
+        pt1, pt2 = lw_tip, rw_tip
+
+    elif template_name == "water_tank_pipe_analogy":
+        fd.rounded_rectangle((115, 420, 325, 650), radius=18, fill=(18, 30, 48, 255), outline=steel_lt, width=5)
+        w_lvl = 485 + math.sin(global_t * 2.5) * 10
+        fd.rectangle((122, w_lvl, 318, 644), fill=(26, 138, 205, 185))
+        fd.line([(122, w_lvl), (318, w_lvl)], fill=cyan, width=4)
+        fd.rectangle((325, 585, 565, 625), fill=(18, 34, 54, 255), outline=steel_lt, width=4)
+        fd.rectangle((525, 625, 565, 795), fill=(18, 34, 54, 255), outline=steel_lt, width=4)
+        vx, vy = 435, 605
+        is_open = not danger
+        v_col = cyan if is_open else red
+        gd.ellipse(((vx - 55)//4, (vy - 55)//4, (vx + 55)//4, (vy + 55)//4), fill=glow_acc)
+        fd.ellipse((vx - 26, vy - 26, vx + 26, vy + 26), fill=(22, 28, 42, 255), outline=gold, width=5)
+        fd.line([(vx, vy - 24), (vx, vy - 56)], fill=gold, width=6)
+        fd.line([(vx - 30, vy - 56), (vx + 30, vy - 56)], fill=v_col, width=7)
+        if is_open:
+            for k in range(3):
+                ax = 340 + ((global_t * 180 + k * 65) % 180)
+                draw_arrow(fd, (ax, 605), (min(535, ax + 36), 605), cyan, width=4, head_len=10)
+            for k in range(3):
+                ay = 640 + ((global_t * 210 + k * 55) % 160)
+                fd.ellipse((538, ay, 552, ay + 18), fill=cyan)
+        else:
+            fd.line([(vx, 585), (vx, 625)], fill=red, width=8)
+            draw_arrow(fd, (335, 605), (402, 605), gold, width=4, head_len=10)
+        pt1, pt2 = (220, 520), (vx, vy)
+
+    elif template_name == "pressure_cooker_valve":
+        gd.ellipse(((cx - 155)//4, (cy - 110)//4, (cx + 155)//4, (cy + 140)//4), fill=glow_acc)
+        fd.rounded_rectangle((175, 575, 545, 855), radius=34, fill=steel, outline=steel_lt, width=6)
+        fd.rounded_rectangle((198, 605, 522, 835), radius=20, fill=(14, 22, 36, 255), outline=(65, 92, 124, 220), width=2)
+        fd.rounded_rectangle((545, 625, 650, 658), radius=10, fill=(28, 32, 42, 255), outline=steel_lt, width=3)
+        fd.rectangle((202, 745, 518, 832), fill=(225, 115, 38, 175))
+        for px in (260, 360, 460):
+            py_s = 735 - ((global_t * 110 + px) % 90)
+            draw_arrow(fd, (px, py_s + 36), (px, py_s), accent, width=4, head_len=11)
+        lift = abs(math.sin(global_t * 6.5)) * 24
+        fd.rounded_rectangle((165, 545, 555, 582), radius=14, fill=(45, 58, 80, 255), outline=gold, width=4)
+        fd.rounded_rectangle((cx - 24, 480 - lift, cx + 24, 545 - lift), radius=8, fill=gold, outline=(255, 248, 210, 255), width=3)
+        for st in range(5):
+            su = (global_t * 1.4 + st * 0.2) % 1.0
+            sy = 470 - lift - su * 130
+            sr = 12 + su * 28
+            sx = cx + math.sin(st * 1.9 + global_t * 4) * (16 + su * 45)
+            fd.ellipse((sx - sr, sy - sr, sx + sr, sy + sr), outline=cyan, width=3)
+        pt1, pt2 = (cx, 505 - int(lift)), (360, 690)
+
+    elif template_name == "train_ohe_cutaway":
         fd.line([(50, 395), (W - 50, 395)], fill=accent, width=5)
         fd.line([(50, 365), (W - 50, 365)], fill=(80, 120, 160, 160), width=2)
         for dx in range(80, W - 70, 90):
@@ -952,8 +1117,47 @@ def render_cutaway_diagram(bg_img, template_name, callout_1, callout_2, danger, 
             draw_arrow(fd, (cx + math.cos(a)*265, cy + math.sin(a)*265), (cx + math.cos(a)*205, cy + math.sin(a)*205), accent, width=5)
         pt1, pt2 = (cx, cy - 165), (cx + 95, cy + 85)
 
+    elif template_name == "electric_transformer_coil":
+        fd.rounded_rectangle((175, 475, 545, 795), radius=22, fill=steel, outline=steel_lt, width=6)
+        fd.rounded_rectangle((245, 545, 475, 725), radius=12, fill=(10, 16, 26, 255), outline=(65, 92, 126, 220), width=3)
+        gd.ellipse(((cx - 160)//4, (cy - 120)//4, (cx + 160)//4, (cy + 120)//4), fill=glow_acc)
+        for wi in range(6):
+            wy = 520 + wi * 38
+            fd.rounded_rectangle((148, wy, 268, wy + 20), radius=8, fill=(215, 132, 48, 255), outline=gold, width=2)
+            fd.rounded_rectangle((452, wy, 572, wy + 20), radius=8, fill=(215, 132, 48, 255), outline=cyan, width=2)
+        for fi in range(8):
+            u = ((global_t * 0.42 + fi * 0.125) % 1.0)
+            if u < 0.25:
+                px, py = 210 + (u / 0.25) * 300, 510
+            elif u < 0.50:
+                px, py = 510, 510 + ((u - 0.25) / 0.25) * 250
+            elif u < 0.75:
+                px, py = 510 - ((u - 0.50) / 0.25) * 300, 760
+            else:
+                px, py = 210, 760 - ((u - 0.75) / 0.25) * 250
+            fd.ellipse((px - 8, py - 8, px + 8, py + 8), fill=accent)
+        pt1, pt2 = (205, 550), (512, 710)
+
+    elif template_name == "ship_propeller_hull":
+        fd.polygon([(65, 435), (410, 435), (365, 715), (65, 715)], fill=steel, outline=steel_lt, width=5)
+        fd.rectangle((140, 610, 445, 650), fill=(60, 76, 102, 255), outline=gold, width=3)
+        pcx, pcy = 460, 630
+        gd.ellipse(((pcx - 135)//4, (pcy - 135)//4, (pcx + 135)//4, (pcy + 135)//4), fill=glow_acc)
+        for bi in range(5):
+            a = global_t * 4.5 + bi * (2.0 * math.pi / 5.0)
+            bx = pcx + math.cos(a) * 115
+            by = pcy + math.sin(a) * 115
+            fd.line([(pcx, pcy), (bx, by)], fill=gold, width=22)
+            fd.ellipse((bx - 16, by - 16, bx + 16, by + 16), fill=gold)
+        fd.ellipse((pcx - 28, pcy - 28, pcx + 28, pcy + 28), fill=(255, 240, 170, 255), outline=steel, width=3)
+        for k in range(6):
+            ox = 510 + ((global_t * 210 + k * 34) % 145)
+            oy = 530 + (k * 39) % 210
+            fd.ellipse((ox - 9, oy - 9, ox + 9, oy + 9), outline=cyan, width=3)
+        pt1, pt2 = (pcx, pcy - 95), (275, 630)
+
     else:
-        fd.rounded_rectangle((110, 440, W - 110, 825), radius=24, fill=(14, 20, 34, 230), outline=steel_lt, width=4)
+        fd.rounded_rectangle((110, 440, W - 110, 825), radius=24, fill=(14, 20, 34, 255), outline=steel_lt, width=4)
         fd.ellipse((185, 595, 235, 645), fill=gold)
         fd.ellipse((485, 595, 535, 645), fill=gold)
         trip_u = min(1.0, max(0.0, (local_t / max(0.5, scene_dur) - 0.25) * 2.2))
@@ -1011,29 +1215,34 @@ def draw_karaoke_subtitle(img_rgba, wlist, bs, be, gt):
         return
     u = min(0.999, max(0.0, (gt - bs) / max(0.05, be - bs)))
     active_i = int(u * len(wlist))
-
-    d = ImageDraw.Draw(img_rgba)
-    f_norm = get_font(42)
-    f_pop = get_font(48)
     disp_words = [w.upper() for w in wlist]
 
-    widths, heights = [], []
+    d = ImageDraw.Draw(img_rgba)
+    base_sz = 42
     sp = 14
-    for idx, w in enumerate(disp_words):
-        f = f_pop if idx == active_i else f_norm
-        bb = d.textbbox((0, 0), w, font=f)
-        widths.append(bb[2] - bb[0])
-        heights.append(bb[3] - bb[1])
-    total_w = sum(widths) + sp * (len(disp_words) - 1)
-    max_h = max(heights) if heights else 44
+    while base_sz >= 26:
+        f_norm = get_font(base_sz)
+        f_pop = get_font(base_sz + 5)
+        widths, heights = [], []
+        for idx, w in enumerate(disp_words):
+            f = f_pop if idx == active_i else f_norm
+            bb = d.textbbox((0, 0), w, font=f)
+            widths.append(bb[2] - bb[0])
+            heights.append(bb[3] - bb[1])
+        total_w = sum(widths) + sp * (len(disp_words) - 1)
+        if total_w <= W - 88:
+            break
+        base_sz -= 3
+        sp = max(8, sp - 1)
 
+    max_h = max(heights) if heights else 40
     x0 = (W - total_w) // 2
     y_center = 1072
 
     pad_x, pad_y = 22, 12
     d.rounded_rectangle(
         (x0 - pad_x, y_center - max_h // 2 - pad_y, x0 + total_w + pad_x, y_center + max_h // 2 + pad_y),
-        radius=16, fill=(8, 12, 22, 195), outline=(52, 218, 255, 110), width=2
+        radius=16, fill=(8, 12, 22, 235), outline=(52, 218, 255, 220), width=2
     )
 
     cx = x0
@@ -1049,24 +1258,44 @@ def draw_karaoke_subtitle(img_rgba, wlist, bs, be, gt):
 
 def draw_progress_bar(img_rgba, progress):
     d = ImageDraw.Draw(img_rgba)
-    d.rectangle((0, H - 8, W, H), fill=(18, 26, 40, 200))
+    d.rectangle((0, H - 8, W, H), fill=(18, 26, 40, 255))
     bw = int(W * min(1.0, max(0.0, progress)))
-    d.rectangle((0, H - 8, bw, H), fill=(52, 218, 255, 245))
+    d.rectangle((0, H - 8, bw, H), fill=(52, 218, 255, 255))
+
+def smart_pick_template(sc, idx, prev_tpl):
+    tpl = str(sc.get("visual_template", "")).strip().lower()
+    narr = (str(sc.get("narration_hindi", "")) + " " + str(sc.get("subtitle_hinglish", ""))).lower()
+
+    if any(k in narr for k in ("पंख", "बाज", "चील", "दो अलग", "short circuit", "शॉर्ट सर्किट", "do alag", "pankh")):
+        if "पक्षी" in narr or "पंख" in narr or "बाज" in narr or "चील" in narr or "pakshi" in narr:
+            tpl = "bird_wing_short_circuit"
+    elif any(k in narr for k in ("पक्षी", "pakshi", "चिड़िया", "bird")):
+        if tpl not in ("bird_single_wire", "bird_wing_short_circuit"):
+            tpl = "bird_single_wire"
+    elif any(k in narr for k in ("टंकी", "पाइप", "tanki", "pipe")):
+        tpl = "water_tank_pipe_analogy"
+    elif any(k in narr for k in ("कुकर", "सीटी", "cooker", "seeti")):
+        tpl = "pressure_cooker_valve"
+    elif any(k in narr for k in ("ब्रेकर", "breaker", "sf6", "ट्रिप", "trip")):
+        tpl = "failsafe_circuit_breaker"
+    elif any(k in narr for k in ("इंसुलेटर", "चीनी मिट्टी", "insulator", "ceramic")):
+        tpl = "ceramic_insulator_arc"
+
+    if tpl not in CUTAWAY_TEMPLATES:
+        tpl = CUTAWAY_TEMPLATES[idx % len(CUTAWAY_TEMPLATES)]
+    if prev_tpl and tpl == prev_tpl and tpl not in ("bird_single_wire", "bird_wing_short_circuit", "water_tank_pipe_analogy"):
+        tpl = CUTAWAY_TEMPLATES[(CUTAWAY_TEMPLATES.index(tpl) + 1) % len(CUTAWAY_TEMPLATES)]
+    return tpl
 
 def render_cutaway_reel(script_obj, voice_style, watermark):
     scenes = script_obj["scenes"][:15]
-    scene_auds, impact_flags = [], []
-    log(f"=== STEP 2: SYNTHESIZING DEEP STUDIO HINDI VOICE + BGM ({len(scenes)} scenes) ===")
-    for i, sc in enumerate(scenes, 1):
-        aud_p = os.path.join(WORK_DIR, f"voice_{i}.wav")
-        final_aud = synth_voice_scene(sc.get("narration_hindi", ""), voice_style, aud_p, scene_idx=i)
-        scene_auds.append(final_aud)
-        impact_flags.append(bool(sc.get("impact_sfx", i in (1, 4, 8, len(scenes)))))
+    scene_auds, voice_eng = synth_all_scenes_consistent_voice(scenes, voice_style)
+    impact_flags = [bool(sc.get("impact_sfx", i in (1, 4, 8, len(scenes)))) for i, sc in enumerate(scenes, 1)]
 
     mix_wav = os.path.join(WORK_DIR, "master_audio.wav")
     timings, total_dur, lip_env = build_cinematic_audio(scene_auds, impact_flags, mix_wav)
     subs = build_karaoke_subtitles(scenes, timings)
-    log(f"Master Audio + BGM ready: {total_dur:.1f}s ({len(lip_env)} frames)")
+    log(f"Master Audio + BGM ready: {total_dur:.1f}s ({len(lip_env)} frames | Locked Voice: {voice_eng})")
 
     bg_safe = make_cad_blueprint_bg(danger=False)
     bg_danger = make_cad_blueprint_bg(danger=True)
@@ -1077,22 +1306,18 @@ def render_cutaway_reel(script_obj, voice_style, watermark):
         wd = ImageDraw.Draw(wm_layer)
         wtxt = sanitize_ascii(watermark.strip())
         wbb = wd.textbbox((0, 0), wtxt, font=wf)
-        wd.text(((W - (wbb[2] - wbb[0])) // 2, 1180), wtxt, font=wf, fill=(165, 188, 216, 185))
+        wd.text(((W - (wbb[2] - wbb[0])) // 2, 1180), wtxt, font=wf, fill=(165, 188, 216, 200))
 
     templates = []
     for idx, sc in enumerate(scenes):
-        tpl = str(sc.get("visual_template", "")).strip().lower()
-        if tpl not in CUTAWAY_TEMPLATES:
-            tpl = CUTAWAY_TEMPLATES[idx % len(CUTAWAY_TEMPLATES)]
-        if templates and tpl == templates[-1]:
-            tpl = CUTAWAY_TEMPLATES[(CUTAWAY_TEMPLATES.index(tpl) + 1) % len(CUTAWAY_TEMPLATES)]
+        tpl = smart_pick_template(sc, idx, templates[-1] if templates else None)
         templates.append(tpl)
 
     top_title = str(script_obj.get("top_title") or script_obj.get("topic_slug") or "ENGINEERING").strip()
     slug = re.sub(r"[^a-zA-Z0-9]+", "_", script_obj.get("topic_slug", "cad_reel")).strip("_")[:32] or "cad_reel"
     out_mp4 = os.path.join(OUT_DIR, f"{slug}.mp4")
 
-    log(f"=== STEP 3: RENDERING 24FPS TECHNICAL CUTAWAY INFOGRAPHIC -> {out_mp4} ===")
+    log(f"=== STEP 3: RENDERING 24FPS SCENE-MATCHED CUTAWAY INFOGRAPHIC -> {out_mp4} ===")
     log(f"Cutaways: {' -> '.join(templates)}")
 
     cmd = [
@@ -1156,7 +1381,7 @@ def render_cutaway_reel(script_obj, voice_style, watermark):
     if rc != 0:
         raise RuntimeError(f"FFmpeg encode failed (exit {rc})")
 
-    log(f"=== FINAL TECHNICAL CUTAWAY REEL READY: {out_mp4} ({os.path.getsize(out_mp4)/(1024*1024):.1f} MB, {total_dur:.1f}s) ===")
+    log(f"=== FINAL SCENE-MATCHED CUTAWAY REEL READY: {out_mp4} ({os.path.getsize(out_mp4)/(1024*1024):.1f} MB, {total_dur:.1f}s) ===")
     return out_mp4
 
 # ================= BEST VIRAL TIME SCHEDULER (IST) =================
@@ -1442,7 +1667,7 @@ def main():
         save_history(hist)
         log(f"Saved '{slug}' to {HISTORY_FILE} (never repeats!).")
 
-    log("=== 100% ZERO-TOKEN TECHNICAL CUTAWAY AUTO-PILOT COMPLETE! ===")
+    log("=== 100% CONSISTENT VOICE & SCENE-MATCHED CUTAWAY AUTO-PILOT COMPLETE! ===")
 
 if __name__ == "__main__":
     main()
