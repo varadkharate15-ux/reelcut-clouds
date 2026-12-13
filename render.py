@@ -31,6 +31,10 @@ ENG_SCENE_TYPES = [
     "mega_dam_hydro",
     "airplane_wing_sky",
     "blueprint_cutaway",
+    "rocket_launch_thrust",
+    "bridge_suspension_load",
+    "reactor_core_energy",
+    "tunnel_boring_shield",
     "clock_tension",
 ]
 
@@ -120,7 +124,7 @@ def get_font(size, serif=False):
     _FONT_CACHE[key] = f
     return f
 
-# ================= STEP 1: GEMINI VIRAL DIRECTOR & 8-BEAT SCRIPTWRITER =================
+# ================= STEP 1: GEMINI VIRAL DIRECTOR & 2-MINUTE 8-BEAT SCRIPTWRITER =================
 
 def discover_gemini_models(api_key):
     global _CACHED_TEXT_MODELS, _CACHED_TTS_MODELS
@@ -170,7 +174,7 @@ def discover_gemini_models(api_key):
         log(f"Gemini Native TTS Models Found: {_CACHED_TTS_MODELS}")
     return _CACHED_TEXT_MODELS
 
-def generate_viral_script(niche_key, custom_topic, past_topics):
+def generate_viral_script(niche_key, custom_topic, past_topics, target_sec=120):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY missing! GitHub Secrets madhe GEMINI_API_KEY add kara.")
@@ -179,6 +183,11 @@ def generate_viral_script(niche_key, custom_topic, past_topics):
     avoid_list = ", ".join(past_topics[-25:]) if past_topics else "None"
     is_eng = (niche_key == "viral_engineering_hindi")
 
+    num_scenes = max(8, min(14, int(round(target_sec / 10.0))))
+    total_words_min = int(target_sec * 3.45)
+    total_words_max = int(target_sec * 3.70)
+    words_per_scene = max(24, int(round((total_words_min + total_words_max) / (2.0 * num_scenes))))
+
     if is_eng:
         topic_rule = f'Use this exact engineering topic: "{custom_topic}"' if custom_topic else (
             f"Invent 1 FRESH, real-world 'Kya Sach Mein?!' mega-engineering paradox in: {prof['prompt_focus']}. "
@@ -186,7 +195,7 @@ def generate_viral_script(niche_key, custom_topic, past_topics):
             "deep-sea submarine pressure, 5,000-ton freight train coupling, or mega dam gates) where common sense says "
             "it should melt, explode, sink, or snap—yet real engineering saves it!"
         )
-        scene_guide = """Choose a DIFFERENT cinematic "scene_type" for EVERY scene (never repeat!) strictly from:
+        scene_guide = """Choose a DIFFERENT cinematic "scene_type" for EVERY scene (never repeat!) strictly from these 12 engineering visuals:
    - "bullet_train_track": High-speed aerodynamic train racing on glowing steel tracks with 25,000V overhead wire sparks.
    - "jet_engine_turbine": Glowing 2,000°C jet engine turbine fan blades spinning with high-pressure airflow streams.
    - "submarine_deep_sea": Deep-sea submarine descending under crushing ocean pressure waves & glowing sonar rings.
@@ -194,17 +203,21 @@ def generate_viral_script(niche_key, custom_topic, past_topics):
    - "mega_dam_hydro": Giant concrete dam holding back surging water pressure with spinning golden hydro-turbine.
    - "airplane_wing_sky": Commercial jet flying at 35,000 ft through storm clouds with lightning & wing lift vectors.
    - "blueprint_cutaway": Precision mechanical gears, pistons & glowing golden engineering schematic blueprint.
+   - "rocket_launch_thrust": Heavy space/missile booster engine igniting with supersonic shock diamonds & thrust vectoring.
+   - "bridge_suspension_load": Mega suspension bridge cables handling extreme wind & heavy freight load tension.
+   - "reactor_core_energy": High-energy nuclear/thermal reactor core with cooling rods & glowing heat-exchanger loops.
+   - "tunnel_boring_shield": Giant underground tunnel boring cutterhead carving rock against water & earth pressure.
    - "clock_tension": Giant ticking neon clock + live pulsing pressure wave for critical failure/twist moments."""
-        arch_rules = """STRICT 8-BEAT VIRAL ENGINEERING STORYTELLING RULES:
-1. Write EXACTLY 7 fast, gripping scenes (total video 32 to 42 seconds, ~12-16 spoken words per scene).
-2. Scene 1 (BEAT 1 - Extreme Paradox Hook): Start immediately with `"सोचो यार..."` or `"क्या आपने कभी गौर किया है यार..."` + a concrete extreme number + `"सीधा साइंस तो यही कहेगा कि..."` + impossible question.
-3. Scene 2 (BEAT 2 - Myth Buster): Destroy the obvious wrong guess (`"बहुत से लोग सोचते हैं कि... पर यकीन मानो..."` with exact failure time like `"5 सेकंड में जलकर राख हो जाएगा"`).
-4. Scene 3 (BEAT 3 & 4 - Real Villain + Secret Weapon): Name the real physics danger (`"यहां का असली विलेन है..."`) and reveal the 100% authentic real engineering system/part!
-5. Scene 4 (BEAT 5 - Desi Everyday Analogy): Explain how it works using a relatable Indian everyday object (`"ठीक जैसे..."` e.g., pressure cooker whistle, bicycle tube, boiling milk, umbrella in rain -> `"ठीक इसी तरह..."`).
-6. Scene 5 (BEAT 6 - Secondary "Maut Ka Twist"): Drop a deadlier what-if edge case (`"लेकिन यहीं पर छुपा है सबसे खतरनाक ट्विस्ट... मान लो अगर..."`).
-7. Scene 6 (BEAT 7 - Backup Failsafe): Reveal the real secondary safety mechanism with crisp numbers (`"1 मिलीसेकंड में"`, `"बिना बिजली के"`).
-8. Scene 7 (BEAT 8 - Payoff & CTA): Tie both engineering marvels together in 1 punchy line + `"ऐसी ही रोमांचक इंजीनियरिंग के लिए सब्सक्राइब करें!"`.
-9. Use natural conversational Hindi with familiar English technical terms written cleanly in Devanagari (`प्रेशर`, `सेंसर`, `इंजन`, `वोल्टेज`, `ब्रेक`, `टर्बाइन`) — NEVER archaic Sanskritized Hindi (`अभियांत्रिकी`, `उपकरण`, `अत्यधिक`)."""
+        arch_rules = f"""STRICT 2-MINUTE ({target_sec} SECONDS) 8-BEAT VIRAL ENGINEERING STORYTELLING RULES:
+1. Write EXACTLY {num_scenes} fast, gripping scenes so the total spoken narration is **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!). Do NOT write short 1-line scenes—every scene must have 2-3 punchy, suspense-packed spoken sentences!
+2. Scene 1 (BEAT 1 - Extreme Paradox Hook): Start immediately with `"सोचो यार..."` or `"क्या आपने कभी गौर किया है यार..."` + concrete extreme numbers + `"सीधा साइंस तो यही कहेगा कि..."` + impossible question.
+3. Scenes 2-3 (BEAT 2 - Myth Buster & Failure Chain): Destroy two wrong guesses (`"बहुत से लोग सोचते हैं कि... पर यकीन मानो..."` with exact step-by-step disaster in seconds/minutes like `"5 सेकंड में जलकर राख हो जाएगा"`).
+4. Scenes 4-5 (BEAT 3 & 4 - Real Villain + Secret Weapon): Name the real physics danger (`"यहां का असली विलेन है..."`) and dramatically reveal the 100% authentic real-world engineering system/part!
+5. Scenes 6-8 (BEAT 5 - Desi Everyday Analogy + Step-by-Step Mechanism): Explain how it works using a relatable Indian everyday object (`"यह सिस्टम आखिर काम कैसे करता है जानते हो? ठीक जैसे..."` e.g., pressure cooker whistle, bicycle tube, boiling milk, umbrella in rain -> `"ठीक इसी तरह..."`), walking through the exact mechanical steps in detail.
+6. Scenes 9-10 (BEAT 6 - Secondary "Maut Ka Twist"): Drop a deadlier what-if edge case (`"लेकिन यहीं पर छुपा है सबसे खतरनाक मौत का ट्विस्ट... मान लो अगर..."`) with high-stakes tension.
+7. Scene 11 (BEAT 7 - Backup Failsafe): Reveal the real secondary safety mechanism with crisp numbers (`"1 मिलीसेकंड में"`, `"बिना बिजली के अपने वजन से"`).
+8. Scene 12 (BEAT 8 - Awe-Inspiring Payoff & CTA): Tie both engineering marvels together in 1 punchy line + `"ऐसी ही रोमांचक इंजीनियरिंग जानने के लिए सब्सक्राइब ज़रूर करें!"`.
+9. SUSPENSE ENGINE: Keep open loops between scenes, never go >25 words without a question, hard number, sensory failure picture, or `"मान लो अगर..."`. Use natural conversational Hindi with familiar English technical terms written cleanly in Devanagari (`प्रेशर`, `सेंसर`, `इंजन`, `वोल्टेज`, `ब्रेक`, `टर्बाइन`) — NEVER archaic Sanskritized Hindi (`अभियांत्रिकी`, `उपकरण`, `अत्यधिक`)."""
         example_json = """{
   "topic_slug": "Train 25000V Wire Rain Mystery",
   "top_title": "25,000V TRAIN WIRE",
@@ -216,8 +229,8 @@ def generate_viral_script(niche_key, custom_topic, past_topics):
       "scene_type": "bullet_train_track",
       "badge_text": "25,000 VOLTS",
       "impact_sfx": true,
-      "narration_hindi": "सोचो यार, तेज़ बारिश में 25,000 वोल्ट का खुला तार ट्रेन को छू रहा है, फिर भी करंट क्यों नहीं लगता?",
-      "subtitle_hinglish": "Tez baarish me 25,000V taar se Train me current kyun nahi lagta?"
+      "narration_hindi": "सोचो यार, मूसलाधार बारिश हो रही है और ट्रेन की छत पर लगा पैंटोग्राफ सीधे 25,000 वोल्ट के खुले तार को छू रहा है। सीधा साइंस तो यही कहेगा कि पानी से करंट फैलकर पूरी ट्रेन को राख बना देगा, फिर भी अंदर बैठे हज़ारों यात्री सुरक्षित कैसे रहते हैं?",
+      "subtitle_hinglish": "Tez baarish me 25,000V khule taar se Train me current kyun nahi failta?"
     }
   ]
 }"""
@@ -225,11 +238,11 @@ def generate_viral_script(niche_key, custom_topic, past_topics):
         topic_rule = f'Use this exact topic: "{custom_topic}"' if custom_topic else f"Invent 1 FRESH, ultra-viral, curiosity-packed topic in this niche: {prof['prompt_focus']}"
         scene_guide = """Choose a DIFFERENT cinematic "scene_type" for EVERY scene (never repeat!) strictly from:
    - "hook_spotlight", "street_rain_talk", "eye_contact_lock", "mask_reveal", "mind_spark_neural", "chess_mastermind", "puppet_strings", "clock_tension", "crowd_spotlight", "walk_away_echo", "deep_talk_orbs", "brain_storm_finale"."""
-        arch_rules = """STRICT VIRAL STORYBOARD RULES:
-1. Write EXACTLY 6 fast, gripping scenes (total video 26 to 34 seconds).
-2. Scene 1 (0-4s): MASSIVE PATTERN-INTERRUPT HOOK (zero intro! Start with an irresistible psychological secret or shocking question).
-3. Scenes 2-5: Escalating punchy secrets/steps (11-15 natural spoken Hinglish/Hindi words per scene).
-4. Scene 6: Jaw-dropping final twist + crisp save/comment hook."""
+        arch_rules = f"""STRICT 2-MINUTE ({target_sec} SECONDS) VIRAL STORYBOARD RULES:
+1. Write EXACTLY {num_scenes} fast, gripping scenes totaling **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!).
+2. Scene 1: MASSIVE PATTERN-INTERRUPT HOOK (zero intro! Start with an irresistible psychological secret or shocking question).
+3. Middle Scenes: Deep, layered real-life examples, psychological breakdowns, and step-by-step mind tricks in natural spoken Hinglish/Hindi.
+4. Final Scene: Jaw-dropping twist + crisp save/comment/subscribe CTA."""
         example_json = """{
   "topic_slug": "Spot Fake Friends In 5 Seconds",
   "top_title": "FAKE FRIENDS",
@@ -241,8 +254,8 @@ def generate_viral_script(niche_key, custom_topic, past_topics):
       "scene_type": "mask_reveal",
       "badge_text": "99% MISS THIS",
       "impact_sfx": true,
-      "narration_hindi": "अगर कोई तुम्हारे सामने मीठा बनता है, तो उसका असली चेहरा पाँच सेकंड में ऐसे देखो।",
-      "subtitle_hinglish": "Agar koi samne meetha banta hai toh asli chehra 5 second me dekho"
+      "narration_hindi": "अगर कोई तुम्हारे सामने हमेशा मीठा बनता है, तो उसका असली चेहरा पाँच सेकंड में कैसे पकड़ना है आज ध्यान से समझो।",
+      "subtitle_hinglish": "Agar koi samne hamesha meetha banta hai toh asli chehra 5 second me dekho"
     }
   ]
 }"""
@@ -258,7 +271,7 @@ NEVER repeat these past topics: [{avoid_list}].
 {scene_guide}
 - For each scene include:
   - "badge_text": Short 2-3 word ALL-CAPS neon pill tag (e.g. "25,000 VOLTS", "MAUT KA TWIST", "REAL SCIENCE", "FAILSAFE").
-  - "impact_sfx": true on the 2-3 most dramatic scenes (Scene 1 hook + big twist), false otherwise.
+  - "impact_sfx": true on the 3-4 most dramatic scenes (Scene 1 hook + mid twist + finale), false otherwise.
 - Also return:
   - "topic_slug": Short unique English topic name (3-6 words).
   - "top_title": Ultra-punchy 2-3 word ALL-CAPS title (e.g. "25,000V TRAIN", "JET TURBINE", "DEEP SUBMARINE").
@@ -278,14 +291,15 @@ Return ONLY valid JSON matching this schema:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         try:
             req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=90) as resp:
+            with urllib.request.urlopen(req, timeout=120) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 txt = data["candidates"][0]["content"]["parts"][0]["text"]
                 m = re.search(r"\{.*\}", txt, re.S)
                 if m:
                     obj = json.loads(m.group(0))
-                    if isinstance(obj.get("scenes"), list) and len(obj["scenes"]) >= 4:
-                        log(f"=== STEP 1: CINEMATIC STORYBOARD ({model_name}) -> {obj.get('topic_slug')} ===")
+                    if isinstance(obj.get("scenes"), list) and len(obj["scenes"]) >= 6:
+                        w_cnt = sum(len(str(s.get("narration_hindi", "")).split()) for s in obj["scenes"])
+                        log(f"=== STEP 1: 2-MIN STORYBOARD ({model_name}) -> {obj.get('topic_slug')} ({len(obj['scenes'])} scenes, ~{w_cnt} words) ===")
                         return obj
         except urllib.error.HTTPError as e:
             log(f"Gemini script ({model_name}) HTTP {e.code}: {e.read().decode('utf-8', errors='ignore')[:180]}")
@@ -350,7 +364,7 @@ def try_gemini_native_tts(text_hindi, voice_style, out_wav):
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
             req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=60) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             for part in data.get("candidates", [{}])[0].get("content", {}).get("parts", []):
                 idata = part.get("inlineData") or part.get("inline_data")
@@ -795,7 +809,7 @@ def draw_stylized_character(draw, cx, foot_y, scale=1.0, color=(255, 214, 58, 25
 def make_scene_backdrop(scene_type):
     bg = Image.new("RGBA", (W, H), (5, 6, 12, 255))
     d = ImageDraw.Draw(bg)
-    top_col = (10, 18, 34) if scene_type in ("submarine_deep_sea", "mega_dam_hydro", "airplane_wing_sky") else (16, 18, 30)
+    top_col = (10, 18, 34) if scene_type in ("submarine_deep_sea", "mega_dam_hydro", "airplane_wing_sky", "bridge_suspension_load") else (16, 18, 30)
     for y in range(0, H, 8):
         u = y / H
         r = int(top_col[0] * (1 - u) + 4 * u)
@@ -834,6 +848,17 @@ def make_scene_backdrop(scene_type):
         d.polygon([(140, floor_y), (235, 360), (315, 360), (345, floor_y)], fill=(34, 40, 56, 255), outline=(85, 98, 125, 255), width=3)
         d.rectangle((0, 410, 225, floor_y), fill=(16, 58, 96, 170))
         d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
+    elif scene_type == "bridge_suspension_load":
+        for tx in (185, 535):
+            d.rectangle((tx - 14, 340, tx + 14, floor_y), fill=(36, 42, 58, 255), outline=(85, 96, 120, 255), width=2)
+            d.line([(tx - 32, 440), (tx + 32, 440)], fill=(85, 96, 120, 255), width=5)
+        d.line([(0, 730), (W, 730)], fill=(255, 214, 58, 200), width=6)
+        d.line([(0, floor_y), (W, floor_y)], fill=(20, 45, 75, 255), width=4)
+    elif scene_type == "tunnel_boring_shield":
+        d.rectangle((0, 340, W, floor_y), fill=(18, 16, 24, 255))
+        for ry in range(370, floor_y, 70):
+            d.line([(0, ry), (W, ry)], fill=(36, 32, 46, 180), width=2)
+        d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
     elif scene_type in ("street_rain_talk", "walk_away_echo"):
         d.rectangle((495, 470, 680, floor_y), fill=(11, 13, 22, 255), outline=lc2, width=2)
         d.rectangle((25, 540, 160, floor_y), fill=(9, 11, 19, 255), outline=lc2, width=2)
@@ -849,7 +874,7 @@ def make_scene_backdrop(scene_type):
     else:
         for r in (150, 275, 410):
             d.ellipse((W//2 - r, 590 - r, W//2 + r, 590 + r), outline=(24, 34, 52, 130), width=2)
-        if scene_type not in ("submarine_deep_sea", "airplane_wing_sky", "jet_engine_turbine"):
+        if scene_type not in ("submarine_deep_sea", "airplane_wing_sky", "jet_engine_turbine", "reactor_core_energy"):
             d.line([(0, floor_y), (W, floor_y)], fill=lc, width=3)
 
     return bg
@@ -1042,6 +1067,49 @@ def render_scene_frame(bg_img, scene_type, local_t, scene_dur, mouth_open, globa
         draw_gear(gd, 295, 560, 125, 95, 12, global_t * 1.8, (24, 30, 46, 255), (255, 214, 58, 255))
         draw_gear(gd, 478, 685, 88, 65, 9, -global_t * 2.4 + 0.3, (24, 30, 46, 255), (65, 225, 255, 255))
 
+    elif scene_type == "rocket_launch_thrust":
+        cx = W // 2
+        ry = 520 + math.sin(global_t * 18.0) * 4
+        gd.ellipse(((cx - 95)//4, (ry + 110)//4, (cx + 95)//4, (ry + 360)//4), fill=(255, 130, 35, 190))
+        flame_h = 210 + math.sin(global_t * 26.0) * 35
+        fd.polygon([(cx - 46, ry + 130), (cx + 46, ry + 130), (cx, ry + 130 + flame_h)], fill=(255, 145, 35, 225))
+        fd.polygon([(cx - 24, ry + 130), (cx + 24, ry + 130), (cx, ry + 130 + flame_h * 0.65)], fill=(255, 240, 140, 245))
+        fd.polygon([(cx, ry - 165), (cx + 52, ry - 60), (cx + 52, ry + 130), (cx - 52, ry + 130), (cx - 52, ry - 60)],
+                   fill=(22, 28, 44, 255), outline=(255, 214, 58, 255), width=4)
+        fd.polygon([(cx - 52, ry + 55), (cx - 95, ry + 145), (cx - 52, ry + 130)], fill=(255, 214, 58, 255))
+        fd.polygon([(cx + 52, ry + 55), (cx + 95, ry + 145), (cx + 52, ry + 130)], fill=(255, 214, 58, 255))
+
+    elif scene_type == "bridge_suspension_load":
+        sag = math.sin(global_t * 3.0) * 14
+        pts = [(x, 380 + (1.0 - ((x - W/2)/(W/2))**2) * (270 + sag)) for x in range(0, W + 20, 20)]
+        gd.line([(p[0]/4, p[1]/4) for p in pts], fill=y_glow, width=4)
+        fd.line(pts, fill=(255, 214, 58, 245), width=6)
+        for px, py in pts[::3]:
+            if py < 725:
+                fd.line([(px, py), (px, 730)], fill=(70, 225, 255, 185), width=2)
+        draw_stylized_character(fd, W//2, 728, 0.78, y_col, 1, "explain", global_t, mouth_open, blink_y, "intense")
+
+    elif scene_type == "reactor_core_energy":
+        cx, cy = W // 2, 595
+        gd.ellipse(((cx - 175)//4, (cy - 175)//4, (cx + 175)//4, (cy + 175)//4), fill=cyan_glow)
+        for ri, col_r in ((185, (255, 214, 58, 220)), (135, (65, 230, 255, 235)), (85, (255, 85, 95, 235))):
+            fd.ellipse((cx - ri, cy - ri, cx + ri, cy + ri), outline=col_r, width=5)
+        for oi in range(6):
+            ang = global_t * 3.8 + oi * math.pi / 3
+            ox, oy = cx + math.cos(ang) * 135, cy + math.sin(ang) * 135
+            fd.ellipse((ox - 12, oy - 12, ox + 12, oy + 12), fill=(255, 245, 175, 255))
+        fd.ellipse((cx - 38, cy - 38, cx + 38, cy + 38), fill=(90, 245, 255, 255))
+
+    elif scene_type == "tunnel_boring_shield":
+        cx, cy = W // 2 + int(math.sin(global_t * 2.0) * 16), 615
+        gd.ellipse(((cx - 180)//4, (cy - 180)//4, (cx + 180)//4, (cy + 180)//4), fill=y_glow)
+        draw_gear(fd, cx, cy, 185, 148, 16, global_t * 2.2, (28, 34, 50, 255), (255, 214, 58, 255))
+        draw_gear(fd, cx, cy, 105, 80, 10, -global_t * 3.4, (18, 24, 38, 255), (70, 230, 255, 255))
+        for spk in range(8):
+            ang = global_t * 14.0 + spk * 0.8
+            fd.ellipse((cx + math.cos(ang)*175 - 5, cy + math.sin(ang)*175 - 5, cx + math.cos(ang)*175 + 5, cy + math.sin(ang)*175 + 5),
+                       fill=(255, 225, 110, 235))
+
     elif scene_type == "hook_spotlight":
         beam_w = 180 + math.sin(global_t * 3.0) * 14
         fd.polygon([(W//2 - 60, 220), (W//2 + 60, 220), (W//2 + beam_w, floor_y + 20), (W//2 - beam_w, floor_y + 20)],
@@ -1201,14 +1269,14 @@ def draw_progress_bar(img, progress):
     d.rectangle((0, H - 10, bw, H), fill=(255, 208, 52, 245))
 
 def render_animated_short(script_obj, visual_style, voice_style, watermark):
-    scenes = script_obj["scenes"][:8]
+    scenes = script_obj["scenes"][:15]
     scene_auds, impact_flags = [], []
     log(f"=== STEP 2: SYNTHESIZING DEEP STUDIO HINDI VOICE + BGM ({len(scenes)} scenes) ===")
     for i, sc in enumerate(scenes, 1):
         aud_p = os.path.join(WORK_DIR, f"voice_{i}.wav")
         final_aud = synth_voice_scene(sc.get("narration_hindi", ""), voice_style, aud_p, scene_idx=i)
         scene_auds.append(final_aud)
-        impact_flags.append(bool(sc.get("impact_sfx", i in (1, 5, len(scenes)))))
+        impact_flags.append(bool(sc.get("impact_sfx", i in (1, 5, 9, len(scenes)))))
 
     mix_wav = os.path.join(WORK_DIR, "master_audio.wav")
     timings, total_dur, lip_env = build_cinematic_audio(scene_auds, impact_flags, mix_wav)
@@ -1289,7 +1357,7 @@ def render_animated_short(script_obj, visual_style, voice_style, watermark):
 
         draw_progress_bar(frame, gt / max(0.1, total_dur))
         proc.stdin.write(frame.convert("RGB").tobytes())
-        if fidx > 0 and fidx % (FPS * 5) == 0:
+        if fidx > 0 and fidx % (FPS * 10) == 0:
             log(f"  -> Animated {gt:.0f}s / {total_dur:.0f}s ({time.time() - t_start:.1f}s elapsed)")
 
     proc.stdin.close()
@@ -1546,9 +1614,13 @@ def main():
     watermark = os.environ.get("WATERMARK", "").strip()
     upload_mode = (os.environ.get("AUTO_UPLOAD", "") or "both_public").strip().lower()
     upload_time_mode = (os.environ.get("UPLOAD_TIME", "") or ("auto_viral_ist" if is_sched else "immediate")).strip().lower()
+    try:
+        target_sec = int(float(os.environ.get("DURATION_SEC", "") or "120"))
+    except Exception:
+        target_sec = 120
 
     hist = load_history()
-    script_obj = generate_viral_script(niche, custom_topic, hist.get("topics", []))
+    script_obj = generate_viral_script(niche, custom_topic, hist.get("topics", []), target_sec=target_sec)
     out_mp4 = render_animated_short(script_obj, visual_style, voice_style, watermark)
     handle_auto_upload(out_mp4, script_obj, upload_mode, upload_time_mode)
 
