@@ -16,12 +16,12 @@ on:
       niche:
         description: 'Topic Niche'
         type: choice
-        default: 'dark_psychology_hindi'
+        default: 'viral_engineering_hindi'
         options:
+          - 'viral_engineering_hindi'
           - 'dark_psychology_hindi'
           - 'human_mind_facts_hindi'
           - 'scary_mysteries_hindi'
-          - 'desi_motivation_hindi'
       visual_style:
         description: 'Animation Style'
         type: choice
@@ -43,7 +43,7 @@ on:
       watermark:
         description: 'Handle Watermark'
         type: string
-        default: '@silentmind.hq'
+        default: '@machinecode.hq'
       auto_upload:
         description: 'Auto Upload Mode'
         type: choice
@@ -104,11 +104,11 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
-          NICHE: ${{ inputs.niche || 'dark_psychology_hindi' }}
+          NICHE: ${{ inputs.niche || 'viral_engineering_hindi' }}
           VISUAL_STYLE: ${{ inputs.visual_style || 'stickman_glow_animation' }}
           CUSTOM_TOPIC: ${{ inputs.custom_topic || '' }}
           VOICE_STYLE: ${{ inputs.voice_style || 'male_deep_viral' }}
-          WATERMARK: ${{ inputs.watermark || '@silentmind.hq' }}
+          WATERMARK: ${{ inputs.watermark || '@machinecode.hq' }}
           AUTO_UPLOAD: ${{ inputs.auto_upload || 'both_public' }}
           UPLOAD_TIME: ${{ inputs.upload_time || 'auto_viral_ist' }}
         run: python render.py
