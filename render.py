@@ -1516,13 +1516,159 @@ def request_telegram_approval(mp4_path, script_obj, timeout_sec=10, attempt_no=1
                             pass
                         break
 
+# ================= STEP 3.5: TELEGRAM BOT APPROVAL GATE (SEPARATE BUTTON CARD) =================
+
+def tg_notify(bot_token, chat_id, text):
+    if not (bot_token and chat_id):
+        return
+    try:
+        requests.post(
+            f"https://api.telegram.org/bot{bot_token}/sendMessage",
+            json={"chat_id": chat_id, "text": str(text)[:4000]},
+            timeout=20,
+        )
+    except Exception:
+        pass
+
+def request_telegram_approval(mp4_path, script_obj, timeout_sec=60, attempt_no=1, max_attempts=3):
+    bot_token = os.environ.get("TG_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TG_CHAT_ID", "").strip()
+    if not (bot_token and chat_id):
+        log("  -> TELEGRAM APPROVAL SKIPPED: TG_BOT_TOKEN or TG_CHAT_ID secret missing. Auto-approving...")
+        return "approve"
+
+    base = f"https://api.telegram.org/bot{bot_token}"
+    req_id = f"{int(time.time())}_{attempt_no}"
+
+    try:
+        requests.post(f"{base}/deleteWebhook", json={"drop_pending_updates": False}, timeout=15)
+    except Exception:
+        pass
+
+    offset = None
+    try:
+        r_old = requests.get(f"{base}/getUpdates", params={"offset": -1, "timeout": 0}, timeout=15)
+        if r_old.status_code == 200:
+            res_old = r_old.json().get("result", [])
+            if res_old:
+                offset = res_old[-1]["update_id"] + 1
+    except Exception as e:
+        log(f"  -> Telegram flush note: {e}")
+
+    yt_title = str(script_obj.get("yt_title") or script_obj.get("topic_slug") or "Science Short").strip()
+    ig_desc = str(script_obj.get("ig_caption") or "").strip()
+    tags = str(script_obj.get("hashtags") or "").strip()
+    full_desc = f"{ig_desc}\n\n{tags}".strip()
+
+    video_caption = (
+        f"🎬 VIDEO READY (Attempt {attempt_no}/{max_attempts})\n\n"
+        f"📌 Title:\n{yt_title}\n\n"
+        f"📝 Description:\n{full_desc}"
+    )
+    if len(video_caption) > 1000:
+        video_caption = video_caption[:995] + "..."
+
+    log(f"=== STEP 3.5: SENDING VIDEO + SEPARATE BUTTON CARD TO TELEGRAM ({timeout_sec}s timer) ===")
+    fsize_mb = os.path.getsize(mp4_path) / (1024 * 1024)
+    try:
+        if fsize_mb <= 48.0:
+            with open(mp4_path, "rb") as vf:
+                vr = requests.post(
+                    f"{base}/sendVideo",
+                    data={
+                        "chat_id": chat_id,
+                        "caption": video_caption,
+                        "supports_streaming": "true",
+                    },
+                    files={"video": (os.path.basename(mp4_path), vf, "video/mp4")},
+                    timeout=180,
+                )
+            if vr.status_code != 200 or not vr.json().get("ok"):
+                log(f"  -> Telegram sendVideo warning ({vr.status_code}): {vr.text[:220]}")
+        else:
+            tg_notify(bot_token, chat_id, f"(Video {fsize_mb:.1f} MB > 50MB TG limit)\n\n" + video_caption)
+    except Exception as e:
+        log(f"  -> Telegram sendVideo exception: {e}")
+
+    # Separate pure-JSON button message right below the video (100% visible on Android!)
+    btn_text = (
+        f"👇 APPROVAL ACTION (Attempt {attempt_no}/{max_attempts})\n"
+        f"⏱️ {timeout_sec}s madhe reply nahi aala tar AUTO-UPLOAD hoil!\n\n"
+        f"Direct tap option: /approve  kinva  /reject"
+    )
+    reply_markup = {
+        "inline_keyboard": [
+            [{"text": "✅ Approve & Upload", "callback_data": f"approve:{req_id}"}],
+            [{"text": "❌ Reject & Remake", "callback_data": f"reject:{req_id}"}],
+        ]
+    }
+
+    msg_id = None
+    try:
+        sr = requests.post(
+            f"{base}/sendMessage",
+            json={
+                "chat_id": chat_id,
+                "text": btn_text,
+                "reply_markup": reply_markup,
+            },
+            timeout=30,
+        )
+        if sr.status_code == 200 and sr.json().get("ok"):
+            msg_id = sr.json()["result"]["message_id"]
+            log(f"  -> Approval buttons sent (msg_id={msg_id})! Waiting {timeout_sec}s...")
+        else:
+            log(f"  -> Telegram button message error ({sr.status_code}): {sr.text[:250]}. Auto-approving.")
+            return "approve"
+    except Exception as e:
+        log(f"  -> Telegram button send exception: {e}. Auto-approving.")
+        return "approve"
+
+    deadline = time.time() + max(1, int(timeout_sec))
+    decision = None
+
+    while time.time() < deadline:
+        rem = deadline - time.time()
+        if rem <= 0:
+            break
+        poll_t = min(2, max(1, int(math.ceil(rem))))
+        params = {"timeout": poll_t, "allowed_updates": json.dumps(["callback_query", "message"])}
+        if offset is not None:
+            params["offset"] = offset
+        try:
+            ur = requests.get(f"{base}/getUpdates", params=params, timeout=poll_t + 8)
+            if ur.status_code != 200:
+                time.sleep(0.5)
+                continue
+            for upd in ur.json().get("result", []):
+                offset = upd["update_id"] + 1
+
+                cq = upd.get("callback_query")
+                if cq:
+                    cdata = str(cq.get("data") or "")
+                    c_chat = str((cq.get("message") or {}).get("chat", {}).get("id", ""))
+                    if c_chat == str(chat_id) and cdata.endswith(f":{req_id}"):
+                        if cdata.startswith("approve:"):
+                            decision = "approve"
+                            ack = "✅ Approved! Uploading now..."
+                        elif cdata.startswith("reject:"):
+                            decision = "reject"
+                            ack = "❌ Rejected! Navin video banavtoy..."
+                        else:
+                            ack = "Received"
+                        try:
+                            requests.post(f"{base}/answerCallbackQuery", json={"callback_query_id": cq["id"], "text": ack}, timeout=10)
+                        except Exception:
+                            pass
+                        break
+
                 msg = upd.get("message")
                 if msg and str((msg.get("chat") or {}).get("id", "")) == str(chat_id):
                     txt = str(msg.get("text") or "").strip().lower()
-                    if any(w in txt for w in ("reject", "no", "nahi", "nako", "remake", "cancel", "badal")):
+                    if any(w in txt for w in ("/reject", "reject", "no", "nahi", "nako", "remake", "cancel", "badal")):
                         decision = "reject"
                         break
-                    if any(w in txt for w in ("approve", "yes", "ok", "ho", "upload", "done")):
+                    if any(w in txt for w in ("/approve", "approve", "yes", "ok", "ho", "upload", "done")):
                         decision = "approve"
                         break
         except Exception as e:
@@ -1533,10 +1679,16 @@ def request_telegram_approval(mp4_path, script_obj, timeout_sec=10, attempt_no=1
             break
 
     if msg_id is not None:
+        if decision == "reject":
+            final_status = f"❌ REJECTED (Attempt {attempt_no}/{max_attempts}) — Navin video banavtoy..."
+        elif decision == "approve":
+            final_status = f"✅ APPROVED (Attempt {attempt_no}/{max_attempts}) — Uploading..."
+        else:
+            final_status = f"⏱️ AUTO-APPROVED ({timeout_sec}s timeout) — Uploading..."
         try:
             requests.post(
-                f"{base}/editMessageReplyMarkup",
-                json={"chat_id": chat_id, "message_id": msg_id, "reply_markup": {"inline_keyboard": []}},
+                f"{base}/editMessageText",
+                json={"chat_id": chat_id, "message_id": msg_id, "text": final_status},
                 timeout=10,
             )
         except Exception:
@@ -1544,16 +1696,14 @@ def request_telegram_approval(mp4_path, script_obj, timeout_sec=10, attempt_no=1
 
     if decision == "reject":
         log("  -> TELEGRAM DECISION: REJECTED by user! Remaking a fresh new video...")
-        tg_notify(bot_token, chat_id, f"❌ Video rejected! Attempt {attempt_no + 1}/{max_attempts} — navin fresh video banavun pathavtoy...")
         return "reject"
     elif decision == "approve":
         log("  -> TELEGRAM DECISION: APPROVED by user! Starting upload...")
-        tg_notify(bot_token, chat_id, "✅ Approved! Video upload chalu kelay...")
         return "approve"
     else:
         log(f"  -> TELEGRAM TIMEOUT ({timeout_sec}s elapsed with no reply): AUTO-APPROVED! Starting upload...")
-        tg_notify(bot_token, chat_id, f"⏱️ {timeout_sec}s madhe reply aala nahi — AUTO-APPROVE karun video upload kartoy!")
         return "approve"
+
 
 # ================= BEST VIRAL TIME SCHEDULER (IST) =================
 
