@@ -22,12 +22,6 @@ on:
           - 'dark_psychology_hindi'
           - 'human_mind_facts_hindi'
           - 'scary_mysteries_hindi'
-      visual_style:
-        description: 'Visual Mode'
-        type: choice
-        default: 'realistic_veo_documentary'
-        options:
-          - 'realistic_veo_documentary'
       duration_sec:
         description: 'Video Length (Seconds)'
         type: choice
@@ -51,6 +45,15 @@ on:
         description: 'Handle Watermark'
         type: string
         default: '@machinecode.hq'
+      tg_approval_timeout:
+        description: 'Telegram Approval Wait Time (Seconds)'
+        type: choice
+        default: '10'
+        options:
+          - '10'
+          - '30'
+          - '60'
+          - '120'
       auto_upload:
         description: 'Auto Upload Mode'
         type: choice
@@ -101,23 +104,23 @@ jobs:
         run: |
           pip install --quiet --upgrade pip requests pillow edge-tts gTTS
 
-      - name: Generate & Auto-Upload Reel
+      - name: Generate, Telegram Approve & Auto-Upload Reel
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
           NICHE: ${{ inputs.niche || 'viral_engineering_hindi' }}
-          VISUAL_STYLE: ${{ inputs.visual_style || 'realistic_veo_documentary' }}
           DURATION_SEC: ${{ inputs.duration_sec || '120' }}
           CUSTOM_TOPIC: ${{ inputs.custom_topic || '' }}
           VOICE_STYLE: ${{ inputs.voice_style || 'male_deep_viral' }}
           WATERMARK: ${{ inputs.watermark || '@machinecode.hq' }}
+          TG_APPROVAL_TIMEOUT: ${{ inputs.tg_approval_timeout || '10' }}
+          MAX_REGEN_ATTEMPTS: '3'
           AUTO_UPLOAD: ${{ inputs.auto_upload || 'both_public' }}
           UPLOAD_TIME: ${{ inputs.upload_time || 'auto_viral_ist' }}
         run: python render.py
