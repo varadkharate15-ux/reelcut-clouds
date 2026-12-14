@@ -1384,138 +1384,6 @@ def render_stickman_edu_reel(script_obj, voice_style, watermark, attempt_no=1):
     log(f"=== FINAL EDUCATIONAL STICKMAN REEL READY: {out_mp4} ({os.path.getsize(out_mp4)/(1024*1024):.1f} MB, {total_dur:.1f}s) ===")
     return out_mp4
 
-# ================= STEP 3.5: TELEGRAM BOT APPROVAL GATE (AUTO-UPLOAD ON TIMEOUT / REMAKE ON REJECT) =================
-
-def tg_notify(bot_token, chat_id, text):
-    if not (bot_token and chat_id):
-        return
-    try:
-        requests.post(
-            f"https://api.telegram.org/bot{bot_token}/sendMessage",
-            json={"chat_id": chat_id, "text": str(text)[:4000]},
-            timeout=20,
-        )
-    except Exception:
-        pass
-
-def request_telegram_approval(mp4_path, script_obj, timeout_sec=10, attempt_no=1, max_attempts=3):
-    bot_token = os.environ.get("TG_BOT_TOKEN", "").strip()
-    chat_id = os.environ.get("TG_CHAT_ID", "").strip()
-    if not (bot_token and chat_id):
-        log("  -> TELEGRAM APPROVAL SKIPPED: TG_BOT_TOKEN or TG_CHAT_ID secret missing. Auto-approving...")
-        return "approve"
-
-    base = f"https://api.telegram.org/bot{bot_token}"
-    req_id = f"{int(time.time())}_{attempt_no}"
-
-    try:
-        requests.post(f"{base}/deleteWebhook", json={"drop_pending_updates": False}, timeout=15)
-    except Exception:
-        pass
-
-    offset = None
-    try:
-        r_old = requests.get(f"{base}/getUpdates", params={"offset": -1, "timeout": 0}, timeout=15)
-        if r_old.status_code == 200:
-            res_old = r_old.json().get("result", [])
-            if res_old:
-                offset = res_old[-1]["update_id"] + 1
-    except Exception as e:
-        log(f"  -> Telegram flush note: {e}")
-
-    yt_title = str(script_obj.get("yt_title") or script_obj.get("topic_slug") or "Science Short").strip()
-    ig_desc = str(script_obj.get("ig_caption") or "").strip()
-    tags = str(script_obj.get("hashtags") or "").strip()
-    full_desc = f"{ig_desc}\n\n{tags}".strip()
-
-    caption_text = (
-        f"🎬 APPROVAL NEEDED (Attempt {attempt_no}/{max_attempts})\n\n"
-        f"📌 Title:\n{yt_title}\n\n"
-        f"📝 Description:\n{full_desc}\n\n"
-        f"⏱️ {timeout_sec}s madhe reply nahi aala tar AUTO-UPLOAD hoil!"
-    )
-    if len(caption_text) > 1000:
-        caption_text = caption_text[:995] + "..."
-
-    reply_markup = {
-        "inline_keyboard": [[
-            {"text": "✅ Approve & Upload", "callback_data": f"approve:{req_id}"},
-            {"text": "❌ Reject & Remake", "callback_data": f"reject:{req_id}"},
-        ]]
-    }
-
-    log(f"=== STEP 3.5: SENDING VIDEO TO TELEGRAM FOR APPROVAL ({timeout_sec}s timer) ===")
-    msg_id = None
-    fsize_mb = os.path.getsize(mp4_path) / (1024 * 1024)
-    try:
-        if fsize_mb <= 48.0:
-            with open(mp4_path, "rb") as vf:
-                sr = requests.post(
-                    f"{base}/sendVideo",
-                    data={
-                        "chat_id": chat_id,
-                        "caption": caption_text,
-                        "supports_streaming": "true",
-                        "reply_markup": json.dumps(reply_markup),
-                    },
-                    files={"video": (os.path.basename(mp4_path), vf, "video/mp4")},
-                    timeout=180,
-                )
-        else:
-            sr = requests.post(
-                f"{base}/sendMessage",
-                json={"chat_id": chat_id, "text": f"(Video {fsize_mb:.1f} MB > 50MB TG limit)\n\n" + caption_text, "reply_markup": reply_markup},
-                timeout=30,
-            )
-
-        if sr.status_code == 200 and sr.json().get("ok"):
-            msg_id = sr.json()["result"]["message_id"]
-            log(f"  -> Sent to Telegram (msg_id={msg_id})! Waiting {timeout_sec}s for Approve / Reject...")
-        else:
-            log(f"  -> Telegram send error ({sr.status_code}): {sr.text[:250]}. Proceeding with auto-upload.")
-            return "approve"
-    except Exception as e:
-        log(f"  -> Telegram send exception: {e}. Proceeding with auto-upload.")
-        return "approve"
-
-    deadline = time.time() + max(1, int(timeout_sec))
-    decision = None
-
-    while time.time() < deadline:
-        rem = deadline - time.time()
-        if rem <= 0:
-            break
-        poll_t = min(2, max(1, int(math.ceil(rem))))
-        params = {"timeout": poll_t, "allowed_updates": json.dumps(["callback_query", "message"])}
-        if offset is not None:
-            params["offset"] = offset
-        try:
-            ur = requests.get(f"{base}/getUpdates", params=params, timeout=poll_t + 8)
-            if ur.status_code != 200:
-                time.sleep(0.5)
-                continue
-            for upd in ur.json().get("result", []):
-                offset = upd["update_id"] + 1
-
-                cq = upd.get("callback_query")
-                if cq:
-                    cdata = str(cq.get("data") or "")
-                    c_chat = str((cq.get("message") or {}).get("chat", {}).get("id", ""))
-                    if c_chat == str(chat_id) and cdata.endswith(f":{req_id}"):
-                        if cdata.startswith("approve:"):
-                            decision = "approve"
-                            ack = "✅ Approved! Uploading now..."
-                        elif cdata.startswith("reject:"):
-                            decision = "reject"
-                            ack = "❌ Rejected! Navin video banavtoy..."
-                        else:
-                            ack = "Received"
-                        try:
-                            requests.post(f"{base}/answerCallbackQuery", json={"callback_query_id": cq["id"], "text": ack}, timeout=10)
-                        except Exception:
-                            pass
-                        break
-
 # ================= STEP 3.5: TELEGRAM BOT APPROVAL GATE (SEPARATE BUTTON CARD) =================
 
 def tg_notify(bot_token, chat_id, text):
@@ -1590,7 +1458,6 @@ def request_telegram_approval(mp4_path, script_obj, timeout_sec=60, attempt_no=1
     except Exception as e:
         log(f"  -> Telegram sendVideo exception: {e}")
 
-    # Separate pure-JSON button message right below the video (100% visible on Android!)
     btn_text = (
         f"👇 APPROVAL ACTION (Attempt {attempt_no}/{max_attempts})\n"
         f"⏱️ {timeout_sec}s madhe reply nahi aala tar AUTO-UPLOAD hoil!\n\n"
@@ -1688,7 +1555,11 @@ def request_telegram_approval(mp4_path, script_obj, timeout_sec=60, attempt_no=1
         try:
             requests.post(
                 f"{base}/editMessageText",
-                json={"chat_id": chat_id, "message_id": msg_id, "text": final_status},
+                json={
+                    "chat_id": chat_id,
+                    "message_id": msg_id,
+                    "text": final_status,
+                },
                 timeout=10,
             )
         except Exception:
@@ -1703,7 +1574,6 @@ def request_telegram_approval(mp4_path, script_obj, timeout_sec=60, attempt_no=1
     else:
         log(f"  -> TELEGRAM TIMEOUT ({timeout_sec}s elapsed with no reply): AUTO-APPROVED! Starting upload...")
         return "approve"
-
 
 # ================= BEST VIRAL TIME SCHEDULER (IST) =================
 
@@ -1975,9 +1845,9 @@ def main():
     except Exception:
         target_sec = 120
     try:
-        tg_timeout = int(float(os.environ.get("TG_APPROVAL_TIMEOUT", "") or "10"))
+        tg_timeout = int(float(os.environ.get("TG_APPROVAL_TIMEOUT", "") or "60"))
     except Exception:
-        tg_timeout = 10
+        tg_timeout = 60
     try:
         max_regen = max(1, min(5, int(float(os.environ.get("MAX_REGEN_ATTEMPTS", "") or "3"))))
     except Exception:
