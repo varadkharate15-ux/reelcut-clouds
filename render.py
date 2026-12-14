@@ -7,7 +7,6 @@ if hasattr(sys.stdout, "reconfigure"):
 
 OUT_DIR = "exports"
 WORK_DIR = "ai_work"
-FLOW_CLIPS_DIR = "flow_clips"
 HISTORY_FILE = "posted_history.json"
 CUSTOM_BGM_FILES = ("bgm.mp3", "bgm.wav", "bgm.m4a", "music.mp3", "sound.mp3")
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -24,74 +23,64 @@ VIRAL_SLOTS_IST = [
     (21, 32, "Dinner & Night Binge Peak (9:32 PM IST)"),
 ]
 
-ENGINEERING_TOPIC_SEEDS = [
-    "Why Jet Engine Turbine Blades Don't Melt Inside 2,000C Fire (Single-Crystal Film Cooling)",
-    "How 500-Ton Commercial Airplanes Survive Direct Lightning Strikes at 35,000 Feet",
-    "Why Indian Railways 25,000V Overhead Wires Don't Electrocute Passengers in Heavy Monsoon Rain",
+EDUCATIONAL_TOPIC_SEEDS = [
+    "Why Jet Engine Blades Don't Melt Inside 2,000C Fire (Film Cooling Secret)",
+    "Why Indian Train Passengers Don't Get Electrocuted by 25,000V Wires in Heavy Rain",
     "How Deep-Sea Submarines Survive Crushing 400-Bar Ocean Pressure Without Imploding",
-    "How Giant Concrete Dam Tainter Radial Gates Hold Back Billions of Liters of Water Without Breaking",
-    "Why Train Wheels Have Zero Tires Yet Grip Smooth Steel Rails While Pulling 5,000 Tons",
-    "How High-Speed Elevators in 100-Floor Skyscrapers Stop Automatically If Every Steel Cable Snaps",
-    "How Burj Khalifa Survives 150 km/h Desert Wind Without Swaying or Cracking",
-    "Why Giant Container Ships Don't Flip Over in 20-Meter Ocean Storm Waves (Ballast & Metacentric Height)",
-    "How Space Rocket Nozzles Survive 3,300C Exhaust Without Vaporizing (Regenerative Fuel Cooling)",
-    "Why Railway Tracks Don't Snap or Buckle in 50C Indian Summer Heat (Continuous Welded Rail Stress)",
-    "How Underwater Tunnels Are Dug Below Deep Rivers Without Flooding (Earth Pressure Balance TBM)",
-    "How 4,00,000V High-Voltage Transmission Lines Are Repaired Live By Helicopter Engineers Without Getting Shocked",
-    "Why Airplane Tires Don't Burst When 400 Tons Slam Into Concrete Runway at 280 km/h",
-    "How Nuclear Reactor Cooling Towers & Control Rods Prevent Meltdown Even During Total Blackout",
-    "How Suspension Bridge Steel Cables Carry Thousands of Trucks Without Snapping in Storms",
+    "Why Birds Sitting on 4,00,000V Live Power Lines Don't Get Shocked (Until They Spread Wings)",
+    "How 100-Floor Skyscraper Elevators Stop Automatically Even If Every Cable Snaps",
+    "Why Airplane Tires Don't Burst When 400 Tons Slam Into Runway at 280 km/h",
+    "How Burj Khalifa Survives 150 km/h Desert Wind Without Cracking or Swaying",
+    "Why Giant Container Ships Don't Flip Over in 20-Meter Ocean Storm Waves",
+    "Why Railway Tracks Don't Buckle or Snap in 50C Indian Summer Heat",
+    "How Space Rocket Nozzles Survive 3,300C Exhaust Without Vaporizing",
+    "Why Airplane Windows Always Have a Tiny Hole at the Bottom (Cabin Pressure Secret)",
+    "How Giant Concrete Dam Gates Hold Back Billions of Liters of Water Effortlessly",
+    "Why Your Phone Battery Heats Up & How Lithium-Ion Thermal Runaway Actually Works",
+    "Why We See Lightning First and Hear Thunder Seconds Later (Physics Explained Simply)",
+    "How Noise-Cancelling Headphones Erase Outside Sound Using Anti-Sound Waves",
+    "Why Bridges Have Small Metal Gaps That Make a Thump Sound When Cars Drive Over",
 ]
 
-CUTAWAY_TEMPLATES = [
-    "split_vs_comparison",
-    "micro_atomic_zoom",
-    "force_stress_heatmap",
-    "analog_gauge_dashboard",
-    "train_ohe_cutaway",
-    "ceramic_insulator_arc",
-    "jet_turbine_cross_section",
-    "submarine_pressure_hull",
-    "dam_radial_spillway",
-    "high_voltage_tower_grid",
-    "aircraft_wing_airflow",
-    "gearbox_hydraulic_cutaway",
-    "suspension_bridge_vectors",
-    "reactor_cooling_loop",
-    "tunnel_shield_cutter",
-    "electric_transformer_coil",
-    "ship_propeller_hull",
-    "water_tank_pipe_analogy",
-    "pressure_cooker_valve",
-    "bird_single_wire",
-    "bird_wing_short_circuit",
-    "failsafe_circuit_breaker",
+STICKMAN_SCENES = [
+    "hook_shocked",
+    "myth_wrong",
+    "teacher_board",
+    "machine_explainer",
+    "micro_magnifier",
+    "analogy_prop",
+    "brain_eureka",
+    "versus_split",
+    "danger_panic",
+    "shield_safe",
+    "mind_blown",
+    "cta_subscribe",
 ]
 
 NICHE_PROFILES = {
     "viral_engineering_hindi": {
-        "label": "Mega-Engineering & Impossible Machine Mysteries (Hindi)",
-        "prompt_focus": "Mind-blowing real-world mega-engineering paradoxes in Trains, Airplanes, Submarines, Mega Dams, Rockets, Skyscrapers, Power Grids, and Bridges.",
-        "tags": "#shorts #engineering #science #hindifacts #technology #reels",
-        "tone": "enthusiastic, curious friend revealing mind-blowing real engineering secrets in crisp conversational Hindi",
+        "label": "Stickman Educational Engineering & Science Explainer (Hindi)",
+        "prompt_focus": "Fun, crystal-clear stickman educational explainers on real-world engineering, everyday physics, trains, airplanes, submarines, electricity, space, and awesome machines.",
+        "tags": "#shorts #science #engineering #education #hindifacts #stickman",
+        "tone": "friendly, funny, super-clear smart friend explaining mind-blowing science in crisp conversational Hindi",
     },
     "dark_psychology_hindi": {
-        "label": "Dark Psychology & Mind Tricks (Hindi)",
-        "prompt_focus": "Jaw-dropping Hindi dark psychology tricks: spotting fake friends, reading body language, triangle gaze, silent dominance, manipulation defense, or making someone miss you.",
-        "tags": "#shorts #psychology #darkpsychology #mindfacts #reels",
-        "tone": "cinematic, suspenseful, sharp conversational Hindi",
+        "label": "Stickman Dark Psychology & Human Behavior (Hindi)",
+        "prompt_focus": "Sharp educational psychology lessons: spotting manipulation, reading body language, cognitive biases, silent confidence, and social intelligence.",
+        "tags": "#shorts #psychology #mindfacts #education #hindifacts #stickman",
+        "tone": "sharp, intriguing, relatable conversational Hindi",
     },
     "human_mind_facts_hindi": {
-        "label": "Relatable Human Brain & Daily Psychology (Hindi)",
-        "prompt_focus": "Addictive everyday brain mysteries: why we laugh in serious moments, why 3 AM thoughts hit harder, deja vu secrets, or why people mirror body language.",
-        "tags": "#shorts #mindfacts #psychologyfacts #hindifacts #viral",
-        "tone": "curious, relatable, crystal-clear conversational Hindi",
+        "label": "Stickman Brain Science & Daily Life Psychology (Hindi)",
+        "prompt_focus": "Relatable brain science: why we forget names, why 3 AM thoughts feel intense, how memory tricks us, procrastination science, and dopamine loops.",
+        "tags": "#shorts #brainfacts #science #psychology #hindifacts #stickman",
+        "tone": "curious, fun, relatable conversational Hindi",
     },
     "scary_mysteries_hindi": {
-        "label": "Creepy Science & Unsolved Mysteries (Hindi)",
-        "prompt_focus": "Chilling real scientific experiments, eerie engineering glitches, deep-sea mysteries, or dark true mysteries.",
-        "tags": "#shorts #mystery #science #hindifacts #viral",
-        "tone": "goosebumps-inducing, intense thriller storytelling",
+        "label": "Stickman Creepy Science & Weird Mysteries (Hindi)",
+        "prompt_focus": "Spine-tingling real science mysteries: deep-sea creatures, sleep paralysis science, bizarre space phenomena, and eerie engineering glitches.",
+        "tags": "#shorts #mystery #science #education #hindifacts #stickman",
+        "tone": "suspenseful, curious, gripping storytelling in Hindi",
     },
 }
 
@@ -122,16 +111,14 @@ def save_history(hist):
     hist["topics"] = hist.get("topics", [])[-120:]
     open(HISTORY_FILE, "w", encoding="utf-8").write(json.dumps(hist, indent=2, ensure_ascii=False))
 
-def pick_fresh_engineering_seed(past_topics):
+def pick_fresh_edu_seed(past_topics):
     past_low = " ".join(str(x).lower() for x in (past_topics or []))
     fresh = []
-    for seed in ENGINEERING_TOPIC_SEEDS:
-        kws = [w for w in re.sub(r"[^a-z0-9\s]", " ", seed.lower()).split() if len(w) >= 5 and w not in ("giant", "heavy", "without", "inside", "survive", "steel", "indian", "water", "power")]
-        overlap = sum(1 for k in kws[:4] if k in past_low)
-        if overlap == 0:
+    for seed in EDUCATIONAL_TOPIC_SEEDS:
+        kws = [w for w in re.sub(r"[^a-z0-9\s]", " ", seed.lower()).split() if len(w) >= 5 and w not in ("giant", "heavy", "without", "inside", "survive", "steel", "indian", "water", "power", "small")]
+        if sum(1 for k in kws[:4] if k in past_low) == 0:
             fresh.append(seed)
-    pool = fresh if fresh else ENGINEERING_TOPIC_SEEDS
-    return random.choice(pool)
+    return random.choice(fresh if fresh else EDUCATIONAL_TOPIC_SEEDS)
 
 def get_font(size, mono=False):
     key = (size, mono)
@@ -208,7 +195,7 @@ def sanitize_ascii(text):
             i += 1
     return re.sub(r"\s+", " ", "".join(out)).strip()
 
-# ================= STEP 1: GEMINI SCRIPT & UNIQUE MULTI-VIEW CUTAWAY DIRECTOR =================
+# ================= STEP 1: GEMINI EDUCATIONAL STICKMAN STORYBOARD DIRECTOR =================
 
 def discover_gemini_models(api_key):
     global _CACHED_TEXT_MODELS, _CACHED_TTS_MODELS
@@ -265,105 +252,82 @@ def generate_viral_script(niche_key, custom_topic, past_topics, target_sec=120):
 
     prof = NICHE_PROFILES.get(niche_key, NICHE_PROFILES["viral_engineering_hindi"])
     avoid_list = ", ".join(past_topics[-25:]) if past_topics else "None"
-    is_eng = (niche_key == "viral_engineering_hindi")
+    is_edu = (niche_key == "viral_engineering_hindi")
 
     num_scenes = max(8, min(10, int(round(target_sec / 12.0))))
-    total_words_min = int(target_sec * 2.35)
-    total_words_max = int(target_sec * 2.65)
-    words_per_scene = max(22, int(round((total_words_min + total_words_max) / (2.0 * num_scenes))))
+    total_words_min = int(target_sec * 2.30)
+    total_words_max = int(target_sec * 2.60)
+    words_per_scene = max(20, int(round((total_words_min + total_words_max) / (2.0 * num_scenes))))
 
     if custom_topic:
-        chosen_topic_rule = f'Use this exact topic: "{custom_topic}"'
-    elif is_eng:
-        seed_topic = pick_fresh_engineering_seed(past_topics)
-        log(f"  -> Auto-Selected Fresh Engineering Topic: {seed_topic}")
-        chosen_topic_rule = f'Build this entire video around this FRESH topic: "{seed_topic}". NEVER repeat past topics: [{avoid_list}].'
+        topic_rule = f'Use this exact educational topic: "{custom_topic}"'
+    elif is_edu:
+        seed = pick_fresh_edu_seed(past_topics)
+        log(f"  -> Auto-Selected Fresh Educational Topic: {seed}")
+        topic_rule = f'Create an engaging stickman educational explainer on this FRESH topic: "{seed}". NEVER repeat past topics: [{avoid_list}].'
     else:
-        chosen_topic_rule = f"Invent 1 FRESH, ultra-viral topic in: {prof['prompt_focus']}. NEVER repeat: [{avoid_list}]."
+        topic_rule = f"Invent 1 FRESH, super-engaging stickman educational/explainer topic in: {prof['prompt_focus']}. NEVER repeat: [{avoid_list}]."
 
-    template_guide = """EXACT VISUAL-TO-NARRATION MATCHING GUIDE — CRITICAL RULE: EVERY SCENE MUST USE A DIFFERENT "visual_template" (ZERO REPEATS IN THE SAME VIDEO!):
-   - "split_vs_comparison": Side-by-side animated comparison meters (e.g. Myth vs Reality, High vs Low Resistance, Melting Point vs Core Heat).
-   - "micro_atomic_zoom": Circular microscope / X-ray lens zoom showing flowing electrons, cooling micro-channels, or metal crystal atoms in motion.
-   - "force_stress_heatmap": Live thermal/stress beam heatmap flexing under extreme pressure/temperature with animated color gradient bar.
-   - "analog_gauge_dashboard": Dual industrial cockpit/substation dial gauges (Pressure/Temp/Voltage needles oscillating + live waveform).
-   - "water_tank_pipe_analogy": Overhead water tank + valve + pipe flow analogy.
-   - "pressure_cooker_valve": Indian steel pressure cooker + rising steam & whistle valve analogy.
-   - "train_ohe_cutaway": Electric locomotive + pantograph + 25kV wire + rain + rail earthing.
-   - "ceramic_insulator_arc": Ribbed porcelain insulator shedding rainwater & blocking arc.
-   - "jet_turbine_cross_section": Cutaway turbofan jet engine + spinning blades + 2,000C combustion airflow.
-   - "submarine_pressure_hull": Double-hull submarine cross-section + inward deep-sea pressure arrows + sonar.
-   - "dam_radial_spillway": Concrete mega dam + surging water + curved Tainter radial gate.
-   - "high_voltage_tower_grid": 4,00,000V transmission tower + 3-phase glowing lines.
-   - "aircraft_wing_airflow": Airplane wing airfoil + laminar airflow + lift vectors.
-   - "gearbox_hydraulic_cutaway": Interlocking precision gears + hydraulic actuator piston.
-   - "suspension_bridge_vectors": Suspension bridge towers + parabolic cable + tension load arrows.
-   - "reactor_cooling_loop": Thermal core + control rods + closed coolant loop.
-   - "tunnel_shield_cutter": Tunnel Boring Machine rotating cutterhead + rock pressure vectors.
-   - "electric_transformer_coil": Transformer iron core + copper windings + magnetic flux.
-   - "ship_propeller_hull": Ship stern hull + spinning bronze propeller + cavitation bubbles.
-   - "bird_single_wire": Bird perched safely on ONE live wire.
-   - "bird_wing_short_circuit": Bird wings touching TWO wires with short-circuit arc.
-   - "failsafe_circuit_breaker": Millisecond automatic failsafe breaker tripping + wave dropping to zero."""
+    scene_guide = """STICKMAN EDUCATIONAL SCENE GUIDE (Pick the BEST scene for each beat — NEVER repeat the same scene back-to-back!):
+   - "hook_shocked": Stickman wide-eyed hands on head with big glowing question marks & bold stat bubble. Best for Scene 1 Hook!
+   - "myth_wrong": Stickman pointing at a giant red crossed-out MYTH chalkboard card with sweat drops. Best for Scene 2 Myth Buster!
+   - "teacher_board": Stickman professor with pointer stick teaching beside a glowing Chalkboard Card (uses "board_heading", "board_line_1", "board_line_2"). Best for crisp Science/Fact breakdowns!
+   - "machine_explainer": Stickman in yellow safety helmet pointing at an animated educational sketch (fire, electric, water, air, gear, or brain via "prop_type").
+   - "micro_magnifier": Stickman holding a giant magnifying glass zooming into moving atoms/electrons/waves! Best for hidden micro-physics!
+   - "analogy_prop": Stickman demonstrating a relatable Desi everyday analogy.
+   - "brain_eureka": Stickman with a giant glowing golden Lightbulb popping above his head with rays! Best for revealing the secret genius idea!
+   - "versus_split": Two stickmen side-by-side comparing Left ("WRONG WAY") vs Right ("SCIENCE WAY")!
+   - "danger_panic": Stickman running in funny panic with warning signs chasing him! Best for scary twist / what-if danger!
+   - "shield_safe": Cool stickman with sunglasses standing calmly behind a glowing green/cyan protective force-field deflecting danger! Best for Backup Failsafe!
+   - "mind_blown": Stickman with mind-blown glowing cosmic star burst! Best for the wow realization!
+   - "cta_subscribe": Friendly smiling stickman waving and pointing down at a pulsing SUBSCRIBE button! Best for Final Scene!"""
 
-    arch_rules = f"""STRICT 2-MINUTE ({target_sec} SECONDS) 8-BEAT VIRAL DOCUMENTARY SCRIPT RULES:
-1. Write EXACTLY {num_scenes} gripping scenes totaling **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene = ~2 minutes runtime!).
-2. Scene 1 (PARADOX HOOK): Start immediately with `"सोचो यार..."` or `"क्या आपने कभी गौर किया है यार..."` + concrete extreme numbers + `"सीधा साइंस तो यही कहेगा कि..."` + impossible question.
-3. Scene 2 (MYTH BUSTER): Destroy the wrong guess (`"बहुत से लोग सोचते हैं कि... पर यकीन मानो..."` with disaster chain).
-4. Scenes 3-4 (REAL VILLAIN + SECRET WEAPON): Name the real physics danger (`"यहां का असली विलेन है..."`) and reveal the authentic engineering part/mechanism!
-5. Scenes 5-7 (DESI ANALOGY + STEP-BY-STEP MECHANISM): Explain using a relatable Indian everyday object (`"ठीक जैसे..."` -> `"ठीक इसी तरह..."`) and break down the internal physics clearly.
-6. Scene 8 (MAUT KA TWIST): Drop a deadlier what-if edge case (`"लेकिन यहीं पर छुपा है सबसे खतरनाक मौत का ट्विस्ट... मान लो अगर..."`).
-7. Scene 9 (BACKUP FAILSAFE): Reveal the secondary failsafe with crisp numbers.
-8. Scene 10 (PAYOFF + CTA): Tie both engineering marvels together + `"ऐसी ही रोमांचक इंजीनियरिंग जानने के लिए सब्सक्राइब ज़रूर करें!"`.
-9. STRICT ASCII RULE: "subtitle_hinglish", "top_title", "phase_tag", "metric_value", "metric_label", "callout_1", and "callout_2" MUST contain **ASCII English/Roman letters & digits ONLY** (zero Devanagari, zero emojis)! Keep "top_title" under 20 characters!"""
-
-    visual_rules = f"""{template_guide}
-For EVERY scene include crisp HUD fields matching the narration:
-- "visual_template": Pick a DIFFERENT template from the 22 options above for EACH scene (mix machine cutaways + "split_vs_comparison" + "micro_atomic_zoom" + "force_stress_heatmap" + "analog_gauge_dashboard" so every single scene looks fresh!).
-- "phase_tag": 2-word stage tag (e.g. "01 PARADOX", "02 MYTH", "03 PHYSICS", "04 SECRET", "05 ANALOGY", "08 TWIST", "09 FAILSAFE").
-- "metric_value": Bold number (e.g. "2,000 C", "400 BAR", "10 MS TRIP", "100% SAFE").
-- "metric_label": Short 2-word unit label (e.g. "CORE HEAT", "HULL LOAD", "CUTOFF TIME").
-- "callout_1": Short 2-word CAD label for left/upper component.
-- "callout_2": Short 2-word CAD label for right/lower component.
-- "theme_mode": "danger" (Red/Amber alert on hook/myth/twist), "safe" (Emerald/Gold on failsafe/payoff), or "blueprint" (Cyan/Gold on physics/analogy).
-- "impact_sfx": true on the 3-4 most dramatic scenes, false otherwise."""
+    arch_rules = f"""STRICT {target_sec}-SECOND EDUCATIONAL STICKMAN STORYTELLING RULES:
+1. Write EXACTLY {num_scenes} fun, punchy educational scenes totaling **{total_words_min} to {total_words_max} Hindi words** (~{words_per_scene} spoken words per scene).
+2. Scene 1 (Hook): Start immediately with `"सोचो यार..."` or `"क्या आपने कभी सोचा है यार..."` + a crazy real number + curiosity question (`hook_shocked`).
+3. Scene 2 (Myth Buster): Bust what 99% people wrongly guess (`myth_wrong`).
+4. Scenes 3-4 (Real Science + Genius Secret): Explain the real hidden physics/science simply (`teacher_board`, `brain_eureka`, or `micro_magnifier`).
+5. Scenes 5-6 (Desi Analogy + Step-by-Step): Explain using an everyday Indian example (tawa, pressure cooker, pani ki tanki, chhata, rubber chappal) (`analogy_prop`, `versus_split`, or `machine_explainer`).
+6. Scene 7-8 (The Scary Twist + Smart Failsafe): Drop a surprising edge case (`danger_panic`) and how smart science/engineering solves it (`shield_safe`).
+7. Final Scene (Wow Payoff + CTA): Wrap up the lesson in 1 crisp memorable line + `"ऐसी ही मज़ेदार साइंस और नॉलेज के लिए सब्सक्राइब ज़रूर करें!"` (`cta_subscribe`).
+8. STRICT ASCII RULE: "top_title", "subtitle_hinglish", "board_heading", "board_line_1", "board_line_2", and "stat_badge" MUST use **ASCII English/Roman letters & digits ONLY** (zero Devanagari, zero emojis)! Keep "board_heading" <= 18 chars and each "board_line" <= 24 chars!"""
 
     example_json = """{
-  "topic_slug": "Jet Turbine 2000C Blade Cooling",
-  "top_title": "2,000C JET TURBINE",
-  "yt_title": "2,000°C आग में Jet Engine के Blades पिघलते क्यों नहीं? 🔥 #shorts",
-  "ig_caption": "लोहा 1,500°C पर पानी बन जाता है, फिर 2,000°C की आग में जेट इंजन कैसे चलता है? 👇",
-  "hashtags": "#shorts #engineering #aviation #science #hindifacts",
+  "topic_slug": "Why Jet Engine Blades Dont Melt",
+  "top_title": "2,000C JET SECRET",
+  "yt_title": "2,000°C आग में Jet Engine पिघलता क्यों नहीं? ✈️🤯 #shorts",
+  "ig_caption": "लोहा 1,500°C पर पानी बन जाता है, फिर 2,000°C की आग में जेट इंजन कैसे चलता है? आसान भाषा में समझो! 👇",
+  "hashtags": "#shorts #science #engineering #education #hindifacts",
   "scenes": [
     {
-      "visual_template": "jet_turbine_cross_section",
-      "phase_tag": "01 PARADOX",
-      "metric_value": "2,000 C",
-      "metric_label": "CORE FIRE TEMP",
-      "callout_1": "TURBINE BLADES",
-      "callout_2": "COMBUSTION ZONE",
-      "theme_mode": "danger",
+      "stickman_scene": "hook_shocked",
+      "prop_type": "fire",
+      "stat_badge": "2,000 C FIRE",
+      "board_heading": "IMPOSSIBLE HEAT",
+      "board_line_1": "STEEL MELTS: 1,500 C",
+      "board_line_2": "JET CORE: 2,000 C!",
+      "theme": "alert",
       "impact_sfx": true,
-      "narration_hindi": "सोचो यार, जेट इंजन के अंदर दो हज़ार डिग्री की आग जल रही है, जहाँ लोहा भी पानी बन जाता है। फिर भी इसके पंखे पिघलकर टूटते क्यों नहीं?",
-      "subtitle_hinglish": "Socho yaar, 2,000 degree aag me jet engine ke blades pighalte kyun nahi?"
+      "narration_hindi": "सोचो यार, हवाई जहाज़ के जेट इंजन के अंदर दो हज़ार डिग्री की आग जल रही होती है। सीधा साइंस तो यही कहेगा कि इतनी गर्मी में इंजन के पंखे एक सेकंड में पिघल जाने चाहिए!",
+      "subtitle_hinglish": "Socho yaar, jet engine ke andar 2,000 degree ki aag jal rahi hoti hai!"
     }
   ]
 }"""
 
-    prompt = f"""You are India's #1 faceless technical cutaway engineering Shorts & Reels director (Real Engineering + Lesics style, 98% retention).
+    prompt = f"""You are India's #1 Educational Stickman Shorts & Reels creator (Sam O'Nella + Kurzgesagt + Hindi Science Explainer style, 98% retention).
 Niche: {prof['label']}
 Tone: {prof['tone']}
-{chosen_topic_rule}
+{topic_rule}
 
 {arch_rules}
 
-{visual_rules}
-
-Also return:
-- "topic_slug": Short unique English topic name (3-6 words).
-- "top_title": Clean ALL-CAPS header (MAX 20 chars, e.g. "2,000C JET TURBINE", "400-BAR SUBMARINE").
-- "yt_title": Scroll-stopping Hindi/Hinglish YouTube Shorts title (42-68 chars) + 1 emoji + #shorts.
-- "ig_caption": 2-line engaging Hinglish caption with a comment-bait question.
-- "hashtags": 5 focused hashtags starting with {prof['tags']}.
+{scene_guide}
+Also set for each scene:
+- "prop_type": one of "electric", "fire", "water", "air", "gear", "brain" (matches the topic).
+- "theme": "chalkboard" (dark slate + cyan/gold), "alert" (dark crimson + red/amber on myth/danger), or "eureka" (deep teal + emerald/gold on secret/failsafe/CTA).
+- "stat_badge": crisp bold badge text (e.g. "2,000 C", "25,000 V", "MYTH BUSTED", "100% SAFE").
+- "board_heading", "board_line_1", "board_line_2": ultra-short educational points shown on the chalkboard/cards in the scene!
+- "impact_sfx": true on 3-4 key punch scenes, false otherwise.
 
 Return ONLY valid JSON matching this schema:
 {example_json}"""
@@ -385,7 +349,7 @@ Return ONLY valid JSON matching this schema:
                     obj = json.loads(m.group(0))
                     if isinstance(obj.get("scenes"), list) and len(obj["scenes"]) >= 6:
                         w_cnt = sum(len(str(s.get("narration_hindi", "")).split()) for s in obj["scenes"])
-                        log(f"=== STEP 1: MULTI-VIEW CUTAWAY STORYBOARD ({model_name}) -> {obj.get('topic_slug')} ({len(obj['scenes'])} scenes, ~{w_cnt} words) ===")
+                        log(f"=== STEP 1: STICKMAN EDU STORYBOARD ({model_name}) -> {obj.get('topic_slug')} ({len(obj['scenes'])} scenes, ~{w_cnt} words) ===")
                         return obj
         except urllib.error.HTTPError as e:
             log(f"Gemini script ({model_name}) HTTP {e.code}: {e.read().decode('utf-8', errors='ignore')[:180]}")
@@ -396,7 +360,7 @@ Return ONLY valid JSON matching this schema:
 
     raise RuntimeError("Gemini script generation failed on all models. Check GEMINI_API_KEY.")
 
-# ================= STEP 2: ORIGINAL GEMINI CHARON VOICE (3-BATCH SMART SYNTHESIS -> ZERO 429!) =================
+# ================= STEP 2: ORIGINAL GEMINI CHARON VOICE (3-BATCH SMART SYNTHESIS -> ZERO VOICE SHIFT!) =================
 
 def apply_studio_voice_fx(in_path, out_wav, voice_style, engine_used):
     is_female = ("female" in voice_style)
@@ -565,7 +529,6 @@ def try_gemini_batched_voice(scenes, voice_style):
         apply_studio_voice_fx(raw_p, fx_p, voice_style, "gemini_tts")
         pcm = read_pcm_mono(fx_p, sr=44100)
         if len(pcm) < 44100 * len(grp):
-            log(f"  -> Gemini batch {gi} audio too short ({len(pcm)/44100:.1f}s).")
             return None
         slices = split_batch_pcm_by_silence(pcm, texts, sr=44100)
         for sl in slices:
@@ -577,33 +540,8 @@ def try_gemini_batched_voice(scenes, voice_style):
         if gi < len(groups):
             time.sleep(4.0)
 
-    log(f"  -> VOICE LOCK VERIFIED: 100% ORIGINAL GEMINI CHARON across all {n} scenes (only {len(groups)} API calls!)")
+    log(f"  -> VOICE LOCK VERIFIED: 100% ORIGINAL GEMINI CHARON across all {n} scenes!")
     return scene_wavs
-
-def synth_one_elevenlabs(text_hindi, voice_style, out_path):
-    el_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
-    if not el_key:
-        return False
-    vid = os.environ.get("ELEVENLABS_VOICE_ID", "").strip() or (
-        "21m00Tcm4TlvDq8ikWAM" if "female" in voice_style else "pNInz6obpgDQGcFmaJgB"
-    )
-    try:
-        r = requests.post(
-            f"https://api.elevenlabs.io/v1/text-to-speech/{vid}",
-            headers={"xi-api-key": el_key, "Content-Type": "application/json", "Accept": "audio/mpeg"},
-            json={
-                "text": text_hindi,
-                "model_id": "eleven_multilingual_v2",
-                "voice_settings": {"stability": 0.42, "similarity_boost": 0.78, "style": 0.45, "use_speaker_boost": True},
-            },
-            timeout=45,
-        )
-        if r.status_code == 200 and len(r.content) > 1500:
-            open(out_path, "wb").write(r.content)
-            return True
-    except Exception:
-        pass
-    return False
 
 def synth_one_edge_tts(text_hindi, voice_style, out_path):
     candidates = (
@@ -624,23 +562,11 @@ def synth_one_edge_tts(text_hindi, voice_style, out_path):
                         return True
                 except Exception:
                     time.sleep(1.5)
-    except Exception as e:
-        log(f"  -> edge-tts note: {str(e)[:90]}")
+    except Exception:
+        pass
     return False
 
 def synth_all_scenes_consistent_voice(scenes, voice_style):
-    if os.environ.get("ELEVENLABS_API_KEY", "").strip():
-        outs, ok_all = [], True
-        for i, sc in enumerate(scenes, 1):
-            rp = os.path.join(WORK_DIR, f"raw_el_{i}.mp3")
-            wp = os.path.join(WORK_DIR, f"voice_el_{i}.wav")
-            if not synth_one_elevenlabs(str(sc.get("narration_hindi") or ""), voice_style, rp):
-                ok_all = False
-                break
-            outs.append(apply_studio_voice_fx(rp, wp, voice_style, "elevenlabs"))
-        if ok_all:
-            return outs, "elevenlabs"
-
     gem_outs = try_gemini_batched_voice(scenes, voice_style)
     if gem_outs and len(gem_outs) == len(scenes):
         return gem_outs, "gemini_charon_batched"
@@ -719,30 +645,29 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
     for idx, (t0, _, _) in enumerate(timings):
         start_i = int(t0 * sr)
         if idx > 0:
-            w_len = int(0.24 * sr)
-            w_start = max(0, start_i - int(0.12 * sr))
+            w_len = int(0.20 * sr)
+            w_start = max(0, start_i - int(0.10 * sr))
             lp = 0.0
             for k in range(w_len):
                 pos = w_start + k
                 if pos >= total_s:
                     break
                 u = k / w_len
-                env = math.sin(u * math.pi) ** 1.5
-                alpha = 0.04 + 0.22 * env
-                lp = lp + alpha * (rng.uniform(-1.0, 1.0) - lp)
-                sfx[pos] += lp * env * 2200.0
+                env = math.sin(u * math.pi) ** 1.4
+                lp = lp + (0.06 + 0.24 * env) * (rng.uniform(-1.0, 1.0) - lp)
+                sfx[pos] += lp * env * 2000.0
         if idx == 0 or (idx < len(impact_flags) and impact_flags[idx]):
-            b_len = int(0.50 * sr)
+            b_len = int(0.42 * sr)
             phase = 0.0
             for k in range(b_len):
                 pos = start_i + k
                 if pos >= total_s:
                     break
                 u = k / b_len
-                freq = 90.0 * (0.40 ** u)
+                freq = 105.0 * (0.42 ** u)
                 phase += 2.0 * math.pi * freq / sr
-                env = math.exp(-5.0 * u) * min(1.0, k / 180.0)
-                sfx[pos] += math.sin(phase) * env * 3600.0
+                env = math.exp(-5.2 * u) * min(1.0, k / 150.0)
+                sfx[pos] += math.sin(phase) * env * 3200.0
 
     custom_bgm_path = find_custom_bgm()
     bgm_pcm = None
@@ -769,29 +694,25 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
             out_pcm[i] = 32000 if v > 32000 else (-32000 if v < -32000 else int(v))
     else:
         prog = [
+            (261.63, 329.63, 392.00, 523.25),
             (220.00, 261.63, 329.63, 440.00),
             (174.61, 220.00, 261.63, 349.23),
-            (130.81, 196.00, 261.63, 329.63),
             (196.00, 246.94, 293.66, 392.00),
         ]
-        note_dur = 0.50
+        note_dur = 0.42
         fade_out_s = int(1.6 * sr)
         for i in range(total_s):
             t = i / sr
             fi = min(n_frames - 1, int(i / spf))
-            c_idx = int(t / 4.0) % len(prog)
+            c_idx = int(t / 3.36) % len(prog)
             chord = prog[c_idx]
             n_idx = int(t / note_dur) % 4
             nt = t % note_dur
             n_freq = chord[n_idx]
-            pluck_env = math.exp(-5.5 * nt) * min(1.0, nt / 0.012)
-            pluck = (math.sin(two_pi * n_freq * t) * 0.72 + math.sin(two_pi * n_freq * 2.0 * t) * 0.28) * pluck_env * 1700.0
-            pad = (
-                math.sin(two_pi * (chord[0] * 0.5) * t) * 950.0
-                + math.sin(two_pi * chord[1] * t) * 420.0
-                + math.sin(two_pi * chord[2] * t) * 340.0
-            ) * (0.65 + 0.35 * math.sin(two_pi * 0.25 * t))
-            duck = 1.0 - 0.35 * lip_env[fi]
+            pluck_env = math.exp(-6.2 * nt) * min(1.0, nt / 0.01)
+            pluck = (math.sin(two_pi * n_freq * t) * 0.75 + math.sin(two_pi * n_freq * 2.0 * t) * 0.25) * pluck_env * 1650.0
+            pad = (math.sin(two_pi * (chord[0] * 0.5) * t) * 850.0 + math.sin(two_pi * chord[1] * t) * 380.0) * (0.7 + 0.3 * math.sin(two_pi * 0.3 * t))
+            duck = 1.0 - 0.38 * lip_env[fi]
             if i > total_s - fade_out_s:
                 duck *= max(0.0, (total_s - i) / fade_out_s)
             v = full_voice[i] + (pluck + pad) * duck + sfx[i]
@@ -800,67 +721,42 @@ def build_cinematic_audio(scene_audios, impact_flags, out_wav):
     write_pcm_wav(out_pcm, out_wav, sr=sr)
     return timings, total_dur, lip_env
 
-# ================= STEP 3: HIGH-DETAIL 22-TEMPLATE CUTAWAY + OPTIONAL GOOGLE FLOW PRO CLIPS =================
+# ================= STEP 3: EXPRESSIVE LIP-SYNCED EDUCATIONAL STICKMAN ENGINE =================
 
-def find_flow_pro_clips():
-    if not os.path.isdir(FLOW_CLIPS_DIR):
-        return []
-    return sorted([
-        os.path.join(FLOW_CLIPS_DIR, f)
-        for f in os.listdir(FLOW_CLIPS_DIR)
-        if f.lower().endswith((".mp4", ".mov", ".webm"))
-    ])
-
-def decode_video_clip_frames(mp4_path, target_frames):
-    vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS}"
-    p = subprocess.run([
-        "ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", mp4_path,
-        "-vf", vf, "-frames:v", str(target_frames), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"
-    ], capture_output=True)
-    if p.returncode != 0 or len(p.stdout) < W * H * 3:
-        return None
-    raw = p.stdout
-    fb = W * H * 3
-    return [Image.frombytes("RGB", (W, H), raw[i * fb:(i + 1) * fb]) for i in range(len(raw) // fb)]
-
-def get_theme_palette(theme_mode):
-    tm = str(theme_mode or "blueprint").lower()
-    if tm == "danger":
+def get_edu_theme(theme_name):
+    tm = str(theme_name or "chalkboard").lower()
+    if tm == "alert":
         return {
-            "top_rgb": (28, 10, 14),
-            "grid_min": (38, 16, 20, 95),
-            "grid_maj": (68, 26, 32, 140),
-            "accent": (255, 82, 72, 255),
-            "glow": (255, 65, 55, 195),
-            "pill_bg": (58, 18, 22, 255),
-            "metric_col": (255, 118, 96, 255),
+            "top": (32, 13, 18), "bot": (11, 8, 13),
+            "grid": (56, 24, 32, 85),
+            "accent": (255, 88, 78, 255),
+            "glow": (255, 70, 60, 175),
+            "card_bg": (28, 14, 20, 242),
+            "badge_bg": (195, 42, 42, 255),
         }
-    if tm == "safe":
+    if tm == "eureka":
         return {
-            "top_rgb": (8, 26, 24),
-            "grid_min": (14, 42, 38, 95),
-            "grid_maj": (24, 72, 62, 140),
-            "accent": (46, 232, 168, 255),
-            "glow": (36, 215, 150, 185),
-            "pill_bg": (14, 52, 42, 255),
-            "metric_col": (72, 245, 185, 255),
+            "top": (10, 30, 30), "bot": (7, 13, 17),
+            "grid": (22, 56, 54, 85),
+            "accent": (54, 232, 172, 255),
+            "glow": (44, 215, 160, 170),
+            "card_bg": (11, 28, 30, 242),
+            "badge_bg": (22, 138, 102, 255),
         }
     return {
-        "top_rgb": (10, 20, 38),
-        "grid_min": (18, 34, 56, 95),
-        "grid_maj": (28, 56, 92, 140),
-        "accent": (52, 218, 255, 255),
-        "glow": (38, 205, 255, 185),
-        "pill_bg": (14, 42, 66, 255),
-        "metric_col": (255, 214, 62, 255),
+        "top": (15, 23, 38), "bot": (8, 12, 20),
+        "grid": (28, 44, 68, 85),
+        "accent": (66, 218, 255, 255),
+        "glow": (52, 198, 255, 170),
+        "card_bg": (14, 22, 36, 242),
+        "badge_bg": (24, 118, 175, 255),
     }
 
-def make_cad_blueprint_bg(theme_mode="blueprint"):
-    pal = get_theme_palette(theme_mode)
-    bg = Image.new("RGBA", (W, H), (6, 9, 15, 255))
+def make_edu_chalkboard_bg(theme_name="chalkboard"):
+    pal = get_edu_theme(theme_name)
+    bg = Image.new("RGBA", (W, H), (10, 14, 22, 255))
     d = ImageDraw.Draw(bg)
-    top_rgb = pal["top_rgb"]
-    bot_rgb = (5, 7, 12)
+    top_rgb, bot_rgb = pal["top"], pal["bot"]
     for y in range(0, H, 6):
         u = y / H
         r = int(top_rgb[0] * (1 - u) + bot_rgb[0] * u)
@@ -868,609 +764,446 @@ def make_cad_blueprint_bg(theme_mode="blueprint"):
         b = int(top_rgb[2] * (1 - u) + bot_rgb[2] * u)
         d.rectangle((0, y, W, y + 6), fill=(r, g, b, 255))
 
-    for x in range(0, W, 30):
-        d.line([(x, 0), (x, H)], fill=pal["grid_maj"] if x % 120 == 0 else pal["grid_min"], width=1)
-    for y in range(0, H, 30):
-        d.line([(0, y), (W, y)], fill=pal["grid_maj"] if y % 120 == 0 else pal["grid_min"], width=1)
+    gc = pal["grid"]
+    for x in range(24, W, 36):
+        for y in range(24, H, 36):
+            d.ellipse((x - 1, y - 1, x + 1, y + 1), fill=gc)
 
-    vx0, vy0, vx1, vy1 = 28, 300, W - 28, 968
-    d.rounded_rectangle((vx0, vy0, vx1, vy1), radius=22, fill=(8, 13, 22, 240), outline=(48, 70, 98, 255), width=2)
-    for tx in range(vx0 + 40, vx1 - 30, 40):
-        d.line([(tx, vy0), (tx, vy0 + 8)], fill=(70, 96, 128, 180), width=2)
-        d.line([(tx, vy1 - 8), (tx, vy1)], fill=(70, 96, 128, 180), width=2)
-    for ty in range(vy0 + 40, vy1 - 30, 40):
-        d.line([(vx0, ty), (vx0 + 8, ty)], fill=(70, 96, 128, 180), width=2)
-        d.line([(vx1 - 8, ty), (vx1, ty)], fill=(70, 96, 128, 180), width=2)
-
-    accent = pal["accent"]
-    cl = 28
-    for (cx, cy, dx, dy) in ((vx0, vy0, 1, 1), (vx1, vy0, -1, 1), (vx0, vy1, 1, -1), (vx1, vy1, -1, -1)):
-        d.line([(cx, cy), (cx + dx * cl, cy)], fill=accent, width=4)
-        d.line([(cx, cy), (cx, cy + dy * cl)], fill=accent, width=4)
-
-    if theme_mode == "danger":
-        for hx in range(vx0 + 36, vx1 - 44, 24):
-            d.polygon([(hx, vy0 + 2), (hx + 12, vy0 + 2), (hx + 4, vy0 + 10), (hx - 8, vy0 + 10)], fill=(255, 82, 72, 130))
+    d.line([(45, 932), (W - 45, 932)], fill=(pal["accent"][0], pal["accent"][1], pal["accent"][2], 145), width=4)
     return bg
 
-def draw_arrow(draw, p1, p2, col, width=4, head_len=14):
+def draw_thick_limb(draw, p1, p2, col, width=13):
     draw.line([p1, p2], fill=col, width=width)
-    ang = math.atan2(p2[1] - p1[1], p2[0] - p1[0])
-    left = (p2[0] - head_len * math.cos(ang - 0.52), p2[1] - head_len * math.sin(ang - 0.52))
-    right = (p2[0] - head_len * math.cos(ang + 0.52), p2[1] - head_len * math.sin(ang + 0.52))
-    draw.polygon([p2, left, right], fill=col)
+    r = width // 2
+    draw.ellipse((p1[0] - r, p1[1] - r, p1[0] + r, p1[1] + r), fill=col)
+    draw.ellipse((p2[0] - r, p2[1] - r, p2[0] + r, p2[1] + r), fill=col)
 
-def draw_rivets(draw, rect, col=(145, 172, 204, 210)):
+def draw_stickman(draw, cx, ground_y, scale=1.0, pose="explain", mood="happy", lip=0.0, t=0.0,
+                  body_col=(246, 250, 255, 255), accent=(66, 218, 255, 255), helmet=False, sunglasses=False, facing=1):
+    s = scale
+    lw = max(8, int(13 * s))
+    bob = math.sin(t * 4.2) * 6 * s
+    if pose == "panic":
+        bob = abs(math.sin(t * 14.0)) * -18 * s
+    elif pose == "eureka":
+        bob = abs(math.sin(t * 6.5)) * -14 * s
+
+    sh_w = int(68 * s * (1.0 - max(0.0, -bob) / 120.0))
+    draw.ellipse((cx - sh_w, ground_y - 8, cx + sh_w, ground_y + 10), fill=(0, 0, 0, 125))
+
+    hip_y = ground_y - int(112 * s) + bob
+    neck_y = hip_y - int(116 * s)
+    head_r = int(52 * s)
+    head_y = neck_y - head_r - int(4 * s)
+    lean = int(14 * s * facing) if pose in ("point_right", "magnify") else (int(-18 * s) if pose == "panic" else 0)
+    hx = cx + lean
+
+    if pose == "panic":
+        stride = math.sin(t * 15.0) * 52 * s
+        l_foot = (cx - 20 * s + stride, ground_y - max(0.0, math.sin(t * 15.0) * 28 * s))
+        r_foot = (cx + 20 * s - stride, ground_y - max(0.0, -math.sin(t * 15.0) * 28 * s))
+    else:
+        l_foot = (cx - 42 * s, ground_y)
+        r_foot = (cx + 42 * s, ground_y)
+    l_knee = ((cx + l_foot[0]) * 0.5 - 8 * s, (hip_y + l_foot[1]) * 0.5)
+    r_knee = ((cx + r_foot[0]) * 0.5 + 8 * s, (hip_y + r_foot[1]) * 0.5)
+    draw_thick_limb(draw, (cx, hip_y), l_knee, body_col, lw)
+    draw_thick_limb(draw, l_knee, l_foot, body_col, lw)
+    draw_thick_limb(draw, (cx, hip_y), r_knee, body_col, lw)
+    draw_thick_limb(draw, r_knee, r_foot, body_col, lw)
+
+    draw_thick_limb(draw, (cx, hip_y), (hx, neck_y), body_col, int(lw * 1.15))
+    if pose in ("explain", "point_right", "eureka", "wave"):
+        tie_y = neck_y + 12 * s
+        draw.polygon([
+            (hx, neck_y + 4 * s),
+            (hx - 10 * s, tie_y + 42 * s),
+            (hx, tie_y + 58 * s),
+            (hx + 10 * s, tie_y + 42 * s),
+        ], fill=accent)
+
+    sh_y = neck_y + int(16 * s)
+    sh_pt = (hx, sh_y)
+    wave_ang = math.sin(t * 8.0) * 24 * s
+
+    if pose == "shocked":
+        l_elb = (hx - 78 * s, sh_y - 12 * s)
+        l_hand = (hx - head_r - 4 * s, head_y + 4 * s)
+        r_elb = (hx + 78 * s, sh_y - 12 * s)
+        r_hand = (hx + head_r + 4 * s, head_y + 4 * s)
+    elif pose == "point_right":
+        l_elb = (hx - 54 * s, sh_y + 38 * s)
+        l_hand = (cx - 12 * s, hip_y - 10 * s)
+        r_elb = (hx + 58 * s, sh_y - 10 * s)
+        r_hand = (hx + 106 * s, sh_y - 42 * s + math.sin(t * 5.0) * 10 * s)
+        p_tip = (r_hand[0] + 92 * s, r_hand[1] - 58 * s)
+        draw.line([r_hand, p_tip], fill=(255, 212, 62, 255), width=max(4, int(6 * s)))
+        draw.ellipse((p_tip[0] - 6, p_tip[1] - 6, p_tip[0] + 6, p_tip[1] + 6), fill=(255, 88, 78, 255))
+    elif pose == "eureka":
+        l_elb = (hx - 58 * s, sh_y + 18 * s)
+        l_hand = (hx - 92 * s, sh_y - 24 * s + wave_ang * 0.4)
+        r_elb = (hx + 58 * s, sh_y - 18 * s)
+        r_hand = (hx + 76 * s, head_y - 34 * s + math.sin(t * 7.0) * 8 * s)
+    elif pose == "panic":
+        l_elb = (hx - 64 * s, sh_y - 34 * s + wave_ang)
+        l_hand = (hx - 96 * s, sh_y - 82 * s - wave_ang)
+        r_elb = (hx + 64 * s, sh_y - 34 * s - wave_ang)
+        r_hand = (hx + 96 * s, sh_y - 82 * s + wave_ang)
+    elif pose == "cool":
+        l_elb = (hx - 54 * s, sh_y + 34 * s)
+        l_hand = (hx + 22 * s, sh_y + 32 * s)
+        r_elb = (hx + 54 * s, sh_y + 34 * s)
+        r_hand = (hx - 22 * s, sh_y + 32 * s)
+    elif pose == "magnify":
+        l_elb = (hx - 48 * s, sh_y + 42 * s)
+        l_hand = (hx - 30 * s, hip_y)
+        r_elb = (hx + 58 * s, sh_y + 14 * s)
+        r_hand = (hx + 104 * s, sh_y - 18 * s + math.sin(t * 3.8) * 10 * s)
+    elif pose == "wave":
+        l_elb = (hx - 54 * s, sh_y + 34 * s)
+        l_hand = (hx - 78 * s, sh_y + 72 * s)
+        r_elb = (hx + 62 * s, sh_y - 12 * s)
+        r_hand = (hx + 94 * s + wave_ang, sh_y - 68 * s)
+    else:
+        g_lift = lip * 24 * s
+        l_elb = (hx - 58 * s, sh_y + 28 * s)
+        l_hand = (hx - 88 * s, sh_y + 12 * s - g_lift + math.sin(t * 4.5) * 10 * s)
+        r_elb = (hx + 58 * s, sh_y + 24 * s)
+        r_hand = (hx + 92 * s, sh_y + 6 * s - g_lift + math.cos(t * 4.5) * 10 * s)
+
+    draw_thick_limb(draw, sh_pt, l_elb, body_col, lw)
+    draw_thick_limb(draw, l_elb, l_hand, body_col, lw)
+    draw_thick_limb(draw, sh_pt, r_elb, body_col, lw)
+    draw_thick_limb(draw, r_elb, r_hand, body_col, lw)
+
+    draw.ellipse((hx - head_r, head_y - head_r, hx + head_r, head_y + head_r),
+                 fill=(18, 24, 36, 255), outline=body_col, width=max(6, int(9 * s)))
+
+    if helmet:
+        draw.chord((hx - head_r - 4 * s, head_y - head_r - 22 * s, hx + head_r + 4 * s, head_y + 6 * s),
+                   180, 360, fill=(255, 204, 36, 255), outline=(255, 242, 165, 255), width=3)
+        draw.rounded_rectangle((hx - head_r - 14 * s, head_y - head_r * 0.25, hx + head_r + 14 * s, head_y - head_r * 0.25 + 12 * s),
+                               radius=5, fill=(245, 185, 22, 255))
+
+    ex_off = int(17 * s)
+    ey = head_y - int(8 * s)
+    eye_shift = int(5 * s * facing)
+    blink = ((t % 3.6) > 3.45) and mood not in ("shocked", "panic")
+
+    if sunglasses:
+        draw.rounded_rectangle((hx - ex_off - 16 * s, ey - 10 * s, hx - 2 * s, ey + 12 * s), radius=5, fill=(10, 14, 22, 255), outline=accent, width=3)
+        draw.rounded_rectangle((hx + 2 * s, ey - 10 * s, hx + ex_off + 16 * s, ey + 12 * s), radius=5, fill=(10, 14, 22, 255), outline=accent, width=3)
+        draw.line([(hx - 3 * s, ey - 2 * s), (hx + 3 * s, ey - 2 * s)], fill=accent, width=3)
+    elif blink:
+        for sx in (-ex_off, ex_off):
+            draw.line([(hx + sx - 8 * s, ey), (hx + sx + 8 * s, ey)], fill=body_col, width=4)
+    elif mood in ("shocked", "panic"):
+        er = int(13 * s)
+        for sx in (-ex_off, ex_off):
+            draw.ellipse((hx + sx - er, ey - er, hx + sx + er, ey + er), fill=(255, 255, 255, 255), outline=accent, width=2)
+            draw.ellipse((hx + sx - 4 * s, ey - 4 * s, hx + sx + 4 * s, ey + 4 * s), fill=(12, 16, 24, 255))
+        draw.line([(hx - ex_off - 10 * s, ey - 22 * s), (hx - ex_off + 10 * s, ey - 16 * s)], fill=body_col, width=4)
+        draw.line([(hx + ex_off - 10 * s, ey - 16 * s), (hx + ex_off + 10 * s, ey - 22 * s)], fill=body_col, width=4)
+    else:
+        er = int(7 * s)
+        for sx in (-ex_off, ex_off):
+            draw.ellipse((hx + sx + eye_shift - er, ey - er, hx + sx + eye_shift + er, ey + er), fill=body_col)
+        if mood == "skeptical":
+            draw.line([(hx - ex_off - 9 * s, ey - 14 * s), (hx - ex_off + 9 * s, ey - 18 * s)], fill=accent, width=4)
+            draw.line([(hx + ex_off - 9 * s, ey - 18 * s), (hx + ex_off + 9 * s, ey - 14 * s)], fill=accent, width=4)
+        elif mood == "happy":
+            draw.arc((hx - ex_off - 10 * s, ey - 22 * s, hx - ex_off + 10 * s, ey - 10 * s), 190, 350, fill=accent, width=3)
+            draw.arc((hx + ex_off - 10 * s, ey - 22 * s, hx + ex_off + 10 * s, ey - 10 * s), 190, 350, fill=accent, width=3)
+
+    my = head_y + int(20 * s)
+    if mood in ("shocked", "panic"):
+        mr_x = int(12 * s)
+        mr_y = int((10 + lip * 10) * s)
+        draw.ellipse((hx - mr_x, my - mr_y, hx + mr_x, my + mr_y), fill=(255, 92, 86, 255), outline=body_col, width=3)
+    elif lip > 0.14:
+        mh = int((6 + lip * 18) * s)
+        mw = int((14 + lip * 6) * s)
+        draw.chord((hx - mw, my - mh, hx + mw, my + mh), 0, 180, fill=(255, 115, 110, 255), outline=body_col, width=3)
+        draw.line([(hx - mw, my), (hx + mw, my)], fill=body_col, width=3)
+    elif mood == "skeptical":
+        draw.line([(hx - 14 * s, my + 2 * s), (hx + 14 * s, my - 4 * s)], fill=body_col, width=4)
+    else:
+        draw.arc((hx - 18 * s, my - 12 * s, hx + 18 * s, my + 12 * s), 10, 170, fill=body_col, width=4)
+
+    return {"head": (hx, head_y), "r_hand": r_hand, "l_hand": l_hand}
+
+def draw_edu_card(draw, rect, heading, line1, line2, accent, bg_col, badge_txt=None, crossed=False):
     x0, y0, x1, y1 = rect
-    for rx, ry in ((x0 + 14, y0 + 14), (x1 - 14, y0 + 14), (x0 + 14, y1 - 14), (x1 - 14, y1 - 14)):
-        draw.ellipse((rx - 4, ry - 4, rx + 4, ry + 4), fill=col)
+    draw.rounded_rectangle(rect, radius=20, fill=bg_col, outline=accent, width=3)
+    draw.rounded_rectangle((x0 + 2, y0 + 2, x1 - 2, y0 + 54), radius=18, fill=(accent[0], accent[1], accent[2], 45))
+    htxt = sanitize_ascii(heading).upper()[:20]
+    fh = get_font(24, mono=True)
+    while draw.textbbox((0, 0), htxt, font=fh)[2] > (x1 - x0 - 28) and fh.size > 16:
+        fh = get_font(fh.size - 2, mono=True)
+    hbb = draw.textbbox((0, 0), htxt, font=fh)
+    draw.text((x0 + ((x1 - x0) - (hbb[2] - hbb[0])) // 2, y0 + 14), htxt, font=fh, fill=(255, 220, 82, 255))
 
-def draw_gear(draw, cx, cy, r_out, r_in, teeth, angle, fill_c, stroke_c):
-    pts = []
-    steps = teeth * 4
-    for i in range(steps):
-        a = angle + (2.0 * math.pi * i / steps)
-        rad = r_out if (i % 4 in (0, 1)) else r_in
-        pts.append((cx + math.cos(a) * rad, cy + math.sin(a) * rad))
-    draw.polygon(pts, fill=fill_c, outline=stroke_c)
-    hr = r_in * 0.45
-    draw.ellipse((cx - hr, cy - hr, cx + hr, cy + hr), fill=(9, 14, 24, 255), outline=stroke_c, width=3)
-    for s in range(4):
-        sa = angle + s * (math.pi / 2.0)
-        draw.line([(cx + math.cos(sa) * (hr * 0.3), cy + math.sin(sa) * (hr * 0.3)),
-                   (cx + math.cos(sa) * hr, cy + math.sin(sa) * hr)], fill=stroke_c, width=3)
+    for idx, raw_l in enumerate((line1, line2)):
+        ltxt = sanitize_ascii(raw_l).upper()[:26]
+        if not ltxt:
+            continue
+        fl = get_font(22)
+        while draw.textbbox((0, 0), ltxt, font=fl)[2] > (x1 - x0 - 52) and fl.size > 15:
+            fl = get_font(fl.size - 2)
+        ly = y0 + 78 + idx * 54
+        draw.ellipse((x0 + 20, ly + 8, x0 + 32, ly + 20), fill=accent)
+        draw.text((x0 + 42, ly), ltxt, font=fl, fill=(242, 248, 255, 255))
 
-def draw_cad_callout(draw, target_pt, box_pt, text, col):
-    txt = sanitize_ascii(text).upper()[:18]
-    if not txt:
-        return
-    f = get_font(19, mono=True)
-    bb = draw.textbbox((0, 0), txt, font=f)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    bx, by = box_pt
-    pad_x, pad_y = 12, 6
-    x0 = max(44, min(W - 44 - (tw + pad_x * 2), bx - (tw + pad_x * 2) // 2))
-    y0 = max(318, min(916, by - (th + pad_y * 2) // 2))
-    anchor_x = x0 + (tw + pad_x * 2) // 2
-    anchor_y = y0 + (th + pad_y * 2) if y0 < target_pt[1] else y0
+    if badge_txt:
+        btxt = sanitize_ascii(badge_txt).upper()[:16]
+        fb = get_font(20, mono=True)
+        bbb = draw.textbbox((0, 0), btxt, font=fb)
+        bw = (bbb[2] - bbb[0]) + 28
+        bx0 = x0 + ((x1 - x0) - bw) // 2
+        draw.rounded_rectangle((bx0, y1 - 46, bx0 + bw, y1 - 12), radius=10, fill=accent)
+        draw.text((bx0 + 14, y1 - 40), btxt, font=fb, fill=(10, 14, 22, 255))
 
-    mid_x = (target_pt[0] + anchor_x) * 0.5
-    draw.line([target_pt, (mid_x, target_pt[1]), (anchor_x, anchor_y)], fill=col, width=2)
-    draw.ellipse((target_pt[0] - 6, target_pt[1] - 6, target_pt[0] + 6, target_pt[1] + 6), fill=col, outline=(255, 255, 255, 255), width=1)
-    draw.rounded_rectangle((x0, y0, x0 + tw + pad_x * 2, y0 + th + pad_y * 2), radius=8,
-                           fill=(10, 16, 28, 255), outline=col, width=2)
-    draw.text((x0 + pad_x, y0 + pad_y - 1), txt, font=f, fill=(242, 248, 255, 255))
+    if crossed:
+        draw.line([(x0 + 24, y0 + 24), (x1 - 24, y1 - 24)], fill=(255, 68, 68, 235), width=10)
+        draw.line([(x1 - 24, y0 + 24), (x0 + 24, y1 - 24)], fill=(255, 68, 68, 235), width=10)
 
-def draw_hud_header(img, top_title, phase_tag, metric_val, metric_lbl, theme_mode, local_t, lip_val, scene_idx, total_scenes):
-    d = ImageDraw.Draw(img)
-    pal = get_theme_palette(theme_mode)
+def draw_topic_prop(draw, gd, cx, cy, prop_type, t, accent):
+    gold = (255, 212, 62, 255)
+    cyan = (62, 222, 255, 255)
+    red = (255, 84, 72, 255)
+    pt = str(prop_type or "gear").lower()
+
+    if pt == "fire":
+        gd.ellipse(((cx - 95)//4, (cy - 95)//4, (cx + 95)//4, (cy + 95)//4), fill=(255, 105, 35, 185))
+        for k, sc, col in ((0, 1.0, red), (1, 0.72, (255, 145, 42, 255)), (2, 0.45, gold)):
+            wob = math.sin(t * 10.0 + k * 1.4) * 14
+            draw.polygon([
+                (cx + wob, cy - 105 * sc),
+                (cx + 68 * sc, cy + 25 * sc),
+                (cx + 32 * sc, cy + 80 * sc),
+                (cx - 32 * sc, cy + 80 * sc),
+                (cx - 68 * sc, cy + 25 * sc),
+            ], fill=col)
+    elif pt == "electric":
+        gd.ellipse(((cx - 90)//4, (cy - 90)//4, (cx + 90)//4, (cy + 90)//4), fill=(255, 210, 45, 180))
+        pulse = 1.0 + math.sin(t * 14.0) * 0.08
+        bolt = [
+            (cx + 18 * pulse, cy - 105 * pulse),
+            (cx - 48 * pulse, cy + 5 * pulse),
+            (cx + 6 * pulse, cy + 5 * pulse),
+            (cx - 24 * pulse, cy + 105 * pulse),
+            (cx + 52 * pulse, cy - 12 * pulse),
+            (cx - 4 * pulse, cy - 12 * pulse),
+        ]
+        draw.polygon(bolt, fill=gold, outline=(255, 252, 215, 255))
+    elif pt == "water":
+        gd.ellipse(((cx - 95)//4, (cy - 95)//4, (cx + 95)//4, (cy + 95)//4), fill=(40, 195, 255, 175))
+        draw.polygon([(cx, cy - 95), (cx + 68, cy + 12), (cx, cy + 88), (cx - 68, cy + 12)], fill=cyan)
+        draw.ellipse((cx - 68, cy - 12, cx + 68, cy + 88), fill=cyan, outline=(210, 248, 255, 255), width=4)
+        for wi in range(3):
+            rr = 28 + ((t * 65 + wi * 30) % 75)
+            draw.arc((cx - rr, cy + 65 - rr * 0.3, cx + rr, cy + 65 + rr * 0.3), 0, 360, fill=cyan, width=3)
+    elif pt == "air":
+        gd.ellipse(((cx - 90)//4, (cy - 75)//4, (cx + 90)//4, (cy + 75)//4), fill=(62, 222, 255, 160))
+        for ri in (-42, 0, 42):
+            pts = [(cx - 95 + k * 22, cy + ri + math.sin(k * 0.9 - t * 8.0) * 14) for k in range(10)]
+            draw.line(pts, fill=cyan if ri == 0 else gold, width=6)
+    elif pt == "brain":
+        gd.ellipse(((cx - 95)//4, (cy - 85)//4, (cx + 95)//4, (cy + 85)//4), fill=(255, 115, 195, 175))
+        r_p = 1.0 + math.sin(t * 5.0) * 0.05
+        draw.ellipse((cx - 82 * r_p, cy - 58 * r_p, cx + 8 * r_p, cy + 52 * r_p), fill=(255, 115, 165, 235), outline=(255, 225, 240, 255), width=4)
+        draw.ellipse((cx - 8 * r_p, cy - 58 * r_p, cx + 82 * r_p, cy + 52 * r_p), fill=(255, 115, 165, 235), outline=(255, 225, 240, 255), width=4)
+        draw.line([(cx, cy - 52 * r_p), (cx, cy + 48 * r_p)], fill=(40, 16, 30, 220), width=4)
+    else:
+        gd.ellipse(((cx - 95)//4, (cy - 95)//4, (cx + 95)//4, (cy + 95)//4), fill=(62, 215, 255, 165))
+        pts = []
+        for i in range(40):
+            a = t * 2.2 + (2.0 * math.pi * i / 40.0)
+            rad = 86 if (i % 4 in (0, 1)) else 64
+            pts.append((cx + math.cos(a) * rad, cy + math.sin(a) * rad))
+        draw.polygon(pts, fill=(32, 46, 68, 255), outline=gold)
+        draw.ellipse((cx - 32, cy - 32, cx + 32, cy + 32), fill=(14, 20, 32, 255), outline=cyan, width=4)
+
+def render_stickman_edu_frame(bg_img, sc, scene_type, top_title, local_t, scene_dur, global_t, lip_val, s_idx, total_scenes, impact=False):
+    theme = str(sc.get("theme", "chalkboard")).lower()
+    pal = get_edu_theme(theme)
     accent = pal["accent"]
-    gold = (255, 210, 62, 255)
+    gold = (255, 212, 62, 255)
+    red = (255, 84, 76, 255)
+    green = (54, 232, 172, 255)
+    white = (248, 250, 255, 255)
 
-    t_txt = sanitize_ascii(top_title).upper()[:28]
-    fs = 38
-    ft = get_font(fs)
-    while d.textbbox((0, 0), t_txt, font=ft)[2] > W - 64 and fs > 24:
-        fs -= 2
-        ft = get_font(fs)
-    bb = d.textbbox((0, 0), t_txt, font=ft)
-    tw = bb[2] - bb[0]
-    d.text(((W - tw) // 2, 34), t_txt, font=ft, fill=(245, 250, 255, 255))
-
-    n_dots = max(1, total_scenes)
-    gap = 8
-    seg_w = min(54, (W - 140 - gap * (n_dots - 1)) // n_dots)
-    tot_w = n_dots * seg_w + (n_dots - 1) * gap
-    sx0 = (W - tot_w) // 2
-    for di in range(n_dots):
-        x_a = sx0 + di * (seg_w + gap)
-        col = accent if di == scene_idx else (gold if di < scene_idx else (42, 58, 82, 220))
-        d.rounded_rectangle((x_a, 86, x_a + seg_w, 93), radius=3, fill=col)
-
-    ease = min(1.0, local_t / 0.22)
-    slide = int((1.0 - ease) * -16)
-    cy0, cy1 = 114 + slide, 272 + slide
-
-    d.rounded_rectangle((28, cy0, 348, cy1), radius=16, fill=(13, 20, 34, 255), outline=(48, 70, 98, 255), width=2)
-    ptag = sanitize_ascii(phase_tag or "SYSTEM ANALYSIS").upper()[:16]
-    fp = get_font(19, mono=True)
-    pbb = d.textbbox((0, 0), ptag, font=fp)
-    pw = min(286, (pbb[2] - pbb[0]) + 24)
-    d.rounded_rectangle((44, cy0 + 16, 44 + pw, cy0 + 48), radius=8, fill=pal["pill_bg"], outline=accent, width=2)
-    d.text((56, cy0 + 21), ptag, font=fp, fill=(255, 248, 238, 255))
-    d.text((46, cy0 + 62), "LIVE TELEMETRY", font=get_font(15, mono=True), fill=(150, 178, 208, 255))
-    for bi in range(14):
-        bx = 46 + bi * 19
-        bh = int(12 + 44 * (0.22 + 0.78 * lip_val) * abs(math.sin(local_t * 8.0 + bi * 0.62)))
-        bcol = accent if bi % 2 == 0 else gold
-        d.rounded_rectangle((bx, cy1 - 16 - bh, bx + 12, cy1 - 16), radius=4, fill=bcol)
-
-    d.rounded_rectangle((366, cy0, W - 28, cy1), radius=16, fill=(13, 20, 34, 255), outline=accent, width=2)
-    mval = sanitize_ascii(metric_val or "100% SAFE").upper()[:14]
-    mlbl = sanitize_ascii(metric_lbl or "SPEC VALUE").upper()[:18]
-    fsize = 44
-    fm = get_font(fsize)
-    while d.textbbox((0, 0), mval, font=fm)[2] > 296 and fsize > 24:
-        fsize -= 4
-        fm = get_font(fsize)
-    mbb = d.textbbox((0, 0), mval, font=fm)
-    mw, mh = mbb[2] - mbb[0], mbb[3] - mbb[1]
-    d.text((366 + (326 - mw) // 2, cy0 + 28 + (48 - mh) // 2), mval, font=fm, fill=pal["metric_col"])
-    fl = get_font(18, mono=True)
-    lbb = d.textbbox((0, 0), mlbl, font=fl)
-    lw = lbb[2] - lbb[0]
-    d.text((366 + (326 - lw) // 2, cy0 + 102), mlbl, font=fl, fill=(195, 218, 240, 255))
-
-def render_cutaway_diagram(bg_img, template_name, callout_1, callout_2, theme_mode, local_t, scene_dur, global_t, impact=False):
-    pal = get_theme_palette(theme_mode)
     gw, gh = W // 4, H // 4
     glow_low = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow_low)
     fg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     fd = ImageDraw.Draw(fg)
 
-    cyan = (52, 222, 255, 255)
-    gold = (255, 208, 60, 255)
-    red = (255, 76, 72, 255)
-    green = (46, 232, 168, 255)
-    steel = (28, 40, 60, 255)
-    steel_dk = (14, 22, 36, 255)
-    steel_lt = (128, 158, 192, 255)
-    accent = pal["accent"]
-    glow_acc = pal["glow"]
-    cx, cy = W // 2, 635
-    pt1, pt2 = (cx, 495), (cx, 775)
+    t_txt = sanitize_ascii(top_title).upper()[:24]
+    fs = 40
+    ft = get_font(fs)
+    while fd.textbbox((0, 0), t_txt, font=ft)[2] > W - 64 and fs > 24:
+        fs -= 2
+        ft = get_font(fs)
+    tbb = fd.textbbox((0, 0), t_txt, font=ft)
+    fd.text(((W - (tbb[2] - tbb[0])) // 2, 34), t_txt, font=ft, fill=white)
 
-    scan_y = 315 + int(((global_t * 68) % 635))
-    fd.line([(36, scan_y), (W - 36, scan_y)], fill=(accent[0], accent[1], accent[2], 32), width=2)
+    gap = 8
+    seg_w = min(56, (W - 140 - gap * (total_scenes - 1)) // max(1, total_scenes))
+    tot_w = total_scenes * seg_w + (total_scenes - 1) * gap
+    sx0 = (W - tot_w) // 2
+    for di in range(total_scenes):
+        xa = sx0 + di * (seg_w + gap)
+        col = accent if di == s_idx else (gold if di < s_idx else (48, 62, 86, 220))
+        fd.rounded_rectangle((xa, 88, xa + seg_w, 95), radius=3, fill=col)
 
-    for pi in range(16):
-        px = 55 + ((pi * 89 + int(global_t * (18 + (pi % 3) * 10))) % (W - 110))
-        py = 330 + ((pi * 73 - int(global_t * (14 + (pi % 4) * 8))) % 610)
-        fd.ellipse((px - 2, py - 2, px + 2, py + 2), fill=(accent[0], accent[1], accent[2], 95))
+    badge = sanitize_ascii(sc.get("stat_badge") or f"FACT #{s_idx+1}").upper()[:18]
+    fb = get_font(22, mono=True)
+    bbb = fd.textbbox((0, 0), badge, font=fb)
+    bw = (bbb[2] - bbb[0]) + 34
+    fd.rounded_rectangle(((W - bw) // 2, 114, (W + bw) // 2, 154), radius=14, fill=pal["badge_bg"], outline=gold, width=2)
+    fd.text(((W - (bbb[2] - bbb[0])) // 2, 121), badge, font=fb, fill=white)
 
-    if template_name == "split_vs_comparison":
-        fd.line([(cx, 365), (cx, 885)], fill=(65, 90, 120, 180), width=2)
-        fd.rounded_rectangle((64, 425, cx - 24, 835), radius=18, fill=(28, 14, 20, 235), outline=red, width=3)
-        fd.rounded_rectangle((cx + 24, 425, W - 64, 835), radius=18, fill=(12, 28, 36, 235), outline=green, width=3)
-        draw_rivets(fd, (64, 425, cx - 24, 835), red)
-        draw_rivets(fd, (cx + 24, 425, W - 64, 835), green)
-        e = min(1.0, local_t / 1.4)
-        h_left = int(260 * e + math.sin(global_t * 6.0) * 12)
-        h_right = int(95 * e + math.sin(global_t * 4.0) * 8)
-        fd.rounded_rectangle((115, 790 - h_left, cx - 75, 790), radius=10, fill=red)
-        fd.rounded_rectangle((cx + 75, 790 - h_right, W - 115, 790), radius=10, fill=green)
-        gd.ellipse((120//4, 540//4, 300//4, 780//4), fill=(255, 65, 55, 130))
-        gd.ellipse((420//4, 620//4, 600//4, 780//4), fill=(40, 225, 165, 130))
-        r_vs = 36 + int(math.sin(global_t * 5.0) * 3)
-        fd.ellipse((cx - r_vs, cy - r_vs, cx + r_vs, cy + r_vs), fill=(16, 22, 34, 255), outline=gold, width=4)
-        fd.text((cx - 20, cy - 16), "VS", font=get_font(28), fill=gold)
-        pt1, pt2 = (185, 790 - h_left), (535, 790 - h_right)
+    b_head = sc.get("board_heading", "SCIENCE FACT")
+    b_l1 = sc.get("board_line_1", "")
+    b_l2 = sc.get("board_line_2", "")
+    prop_t = sc.get("prop_type", "gear")
+    ground_y = 930
 
-    elif template_name == "micro_atomic_zoom":
-        gd.ellipse(((cx - 210)//4, (cy - 210)//4, (cx + 210)//4, (cy + 210)//4), fill=glow_acc)
-        fd.ellipse((cx - 215, cy - 215, cx + 215, cy + 215), fill=(10, 18, 30, 255), outline=steel_lt, width=8)
-        fd.ellipse((cx - 196, cy - 196, cx + 196, cy + 196), outline=accent, width=3)
-        for deg in range(0, 360, 15):
-            a = math.radians(deg) + global_t * 0.25
-            r0 = 178 if deg % 45 == 0 else 186
-            fd.line([(cx + math.cos(a) * r0, cy + math.sin(a) * r0), (cx + math.cos(a) * 195, cy + math.sin(a) * 195)], fill=gold, width=2)
-        for gx in range(-120, 121, 60):
-            for gy in range(-120, 121, 60):
-                if gx * gx + gy * gy <= 145 * 145:
-                    nx, ny = cx + gx + math.sin(global_t * 7.0 + gx) * 3, cy + gy + math.cos(global_t * 7.0 + gy) * 3
-                    fd.ellipse((nx - 12, ny - 12, nx + 12, ny + 12), fill=steel, outline=gold, width=3)
-                    fd.ellipse((nx - 4, ny - 4, nx + 4, ny + 4), fill=accent)
-        for row_y in (-90, -30, 30, 90):
-            for k in range(3):
-                ex = cx - 150 + ((global_t * 240 + k * 100 + abs(row_y) * 2) % 300)
-                ey = cy + row_y + math.sin(ex * 0.04 + global_t * 6) * 8
-                if (ex - cx) ** 2 + (ey - cy) ** 2 <= 165 * 165:
-                    fd.ellipse((ex - 7, ey - 7, ex + 7, ey + 7), fill=cyan)
-        pt1, pt2 = (cx - 60, cy - 60), (cx + 80, cy + 90)
+    if scene_type == "hook_shocked":
+        draw_topic_prop(fd, gd, W // 2, 345, prop_t, global_t, accent)
+        draw_stickman(fd, W // 2, ground_y, scale=1.22, pose="shocked", mood="shocked", lip=lip_val, t=global_t, accent=accent)
+        fq = get_font(86)
+        for qx, qy, ph in ((125, 480, 0.0), (545, 460, 1.8), (150, 680, 3.1)):
+            oy = math.sin(global_t * 5.0 + ph) * 16
+            fd.text((qx, qy + oy), "?", font=fq, fill=gold if ph == 0 else accent)
 
-    elif template_name == "force_stress_heatmap":
-        flex = math.sin(global_t * 3.8) * 24
-        n_seg = 18
-        for si in range(n_seg):
-            u = si / float(n_seg - 1)
-            x0 = 80 + si * 31
-            y_bend = cy + math.sin(u * math.pi) * flex
-            heat = math.sin(u * math.pi)
-            fd.rounded_rectangle((x0, y_bend - 48, x0 + 28, y_bend + 48), radius=6,
-                                 fill=(int(40 + 215 * heat), int(190 - 110 * (heat ** 1.5)), int(240 * (1.0 - heat)), 235),
-                                 outline=(255, 240, 200, 140), width=1)
-        gd.ellipse(((cx - 150)//4, (cy - 90)//4, (cx + 150)//4, (cy + 110)//4), fill=(255, 95, 45, 175))
-        for lx in (cx - 120, cx, cx + 120):
-            off_y = int(math.sin(global_t * 5.0) * 14)
-            draw_arrow(fd, (lx, 415 + off_y), (lx, 540 + off_y), red, width=6, head_len=16)
-        for sx in (96, W - 96):
-            fd.polygon([(sx, cy + 52), (sx - 34, 835), (sx + 34, 835)], fill=steel, outline=steel_lt, width=4)
-        for k in range(20):
-            u = k / 19.0
-            fd.rectangle((140 + k * 22, 855, 160 + k * 22, 875), fill=(int(40 + 215 * u), int(200 - 130 * u), int(245 * (1 - u)), 255))
-        pt1, pt2 = (cx, 480), (cx, int(cy + flex))
+    elif scene_type == "myth_wrong":
+        draw_edu_card(fd, (285, 260, W - 36, 545), f"MYTH: {b_head}", b_l1, b_l2, red, pal["card_bg"], badge_txt="WRONG!", crossed=True)
+        draw_stickman(fd, 175, ground_y, scale=1.08, pose="explain", mood="skeptical", lip=lip_val, t=global_t, accent=red)
+        sy = 575 + ((global_t * 55) % 45)
+        fd.ellipse((242, sy, 256, sy + 20), fill=(92, 215, 255, 230))
 
-    elif template_name == "analog_gauge_dashboard":
-        for gi, gcx, col_g, speed in ((0, 215, gold, 3.2), (1, 505, accent, 5.4)):
-            gcy, gr = 535, 118
-            gd.ellipse(((gcx - gr)//4, (gcy - gr)//4, (gcx + gr)//4, (gcy + gr)//4), fill=glow_acc if gi == 1 else (255, 185, 35, 130))
-            fd.ellipse((gcx - gr, gcy - gr, gcx + gr, gcy + gr), fill=steel_dk, outline=steel_lt, width=6)
-            fd.arc((gcx - gr + 16, gcy - gr + 16, gcx + gr - 16, gcy + gr - 16), 140, 400, fill=(45, 70, 98, 220), width=8)
-            fd.arc((gcx - gr + 16, gcy - gr + 16, gcx + gr - 16, gcy + gr - 16), 315, 400, fill=red, width=8)
-            for td in range(140, 401, 26):
-                a = math.radians(td)
-                fd.line([(gcx + math.cos(a) * (gr - 28), gcy + math.sin(a) * (gr - 28)),
-                         (gcx + math.cos(a) * (gr - 12), gcy + math.sin(a) * (gr - 12))], fill=steel_lt, width=3)
-            na = math.radians(170 + 185 * (0.5 + 0.42 * math.sin(global_t * speed + gi * 1.4)))
-            fd.line([(gcx, gcy), (gcx + math.cos(na) * (gr - 30), gcy + math.sin(na) * (gr - 30))], fill=col_g, width=6)
-            fd.ellipse((gcx - 14, gcy - 14, gcx + 14, gcy + 14), fill=gold, outline=steel_dk, width=3)
-        fd.rounded_rectangle((75, 700, W - 75, 865), radius=16, fill=steel_dk, outline=(60, 88, 122, 240), width=3)
-        w1 = [(wx, 782 + math.sin(wx * 0.045 + global_t * 14.0) * 44) for wx in range(95, W - 95, 10)]
-        w2 = [(wx, 782 + math.cos(wx * 0.030 - global_t * 9.0) * 28) for wx in range(95, W - 95, 10)]
-        fd.line(w1, fill=accent, width=4)
-        fd.line(w2, fill=gold, width=3)
-        pt1, pt2 = (215, 535), (505, 782)
+    elif scene_type == "teacher_board":
+        draw_edu_card(fd, (260, 215, W - 34, 535), b_head, b_l1, b_l2, accent, pal["card_bg"], badge_txt=badge)
+        draw_stickman(fd, 165, ground_y, scale=1.08, pose="point_right", mood="happy", lip=lip_val, t=global_t, accent=accent)
 
-    elif template_name == "train_ohe_cutaway":
-        fd.line([(50, 395), (W - 50, 395)], fill=accent, width=5)
-        fd.line([(50, 365), (W - 50, 365)], fill=(80, 120, 160, 160), width=2)
-        for dx in range(80, W - 70, 90):
-            fd.line([(dx, 365), (dx, 395)], fill=(80, 120, 160, 150), width=2)
-        for pi in range(6):
-            px = 60 + ((global_t * 280 + pi * 110) % (W - 120))
-            fd.ellipse((px - 7, 388, px + 7, 402), fill=gold)
-        fd.rounded_rectangle((105, 618, W - 105, 828), radius=24, fill=steel, outline=steel_lt, width=4)
-        draw_rivets(fd, (105, 618, W - 105, 828))
-        fd.rounded_rectangle((145, 655, W - 145, 778), radius=12, fill=steel_dk, outline=(65, 92, 126, 220), width=2)
-        fd.rounded_rectangle((285, 675, 435, 755), radius=10, fill=(26, 38, 58, 255), outline=gold, width=3)
-        gd.ellipse((300//4, 670//4, 420//4, 760//4), fill=(255, 185, 40, 155))
-        j_y = 505 + math.sin(global_t * 6.0) * 6
-        fd.line([(360, 618), (275, j_y), (360, 402)], fill=gold, width=6)
-        fd.line([(360, 618), (445, j_y), (360, 402)], fill=gold, width=6)
-        fd.line([(295, 400), (425, 400)], fill=(255, 245, 195, 255), width=6)
-        for ix in (305, 360, 415):
-            for rib in range(4):
-                ry = 590 + rib * 8
-                fd.rounded_rectangle((ix - 18, ry, ix + 18, ry + 5), radius=2, fill=(195, 125, 75, 255))
-        fd.line([(50, 875), (W - 50, 875)], fill=steel_lt, width=6)
-        for wx in (200, 290, 430, 520):
-            fd.ellipse((wx - 26, 825, wx + 26, 875), fill=steel_dk, outline=gold, width=4)
-            wa = global_t * 9.0
-            fd.line([(wx - math.cos(wa)*18, 850 - math.sin(wa)*18), (wx + math.cos(wa)*18, 850 + math.sin(wa)*18)], fill=cyan, width=3)
-        draw_arrow(fd, (360, 755), (360, 868), accent, width=4)
-        for ri in range(24):
-            rx = 60 + (ri * 53 + int(global_t * 95)) % (W - 120)
-            ry = 340 + (ri * 67 + int(global_t * 420)) % 520
-            fd.line([(rx, ry), (rx - 6, ry + 18)], fill=(120, 200, 255, 105), width=2)
-        pt1, pt2 = (360, 435), (360, 608)
+    elif scene_type == "machine_explainer":
+        draw_edu_card(fd, (44, 185, W - 44, 385), b_head, b_l1, b_l2, gold, pal["card_bg"])
+        draw_topic_prop(fd, gd, 515, 675, prop_t, global_t, accent)
+        draw_stickman(fd, 215, ground_y, scale=1.10, pose="point_right", mood="happy", lip=lip_val, t=global_t, accent=gold, helmet=True)
 
-    elif template_name == "ceramic_insulator_arc":
-        fd.line([(cx, 350), (cx, 880)], fill=steel_lt, width=18)
-        for i in range(6):
-            sy = 435 + i * 68
-            fd.rounded_rectangle((cx - 135, sy, cx + 135, sy + 28), radius=14, fill=(165, 98, 58, 255), outline=(245, 185, 125, 255), width=3)
-            fd.rounded_rectangle((cx - 72, sy + 28, cx + 72, sy + 64), radius=6, fill=(118, 66, 38, 255))
-            drop_y = sy + 26 + ((global_t * 140 + i * 29) % 52)
-            fd.ellipse((cx - 148, drop_y, cx - 136, drop_y + 14), fill=cyan)
-            fd.ellipse((cx + 136, drop_y, cx + 148, drop_y + 14), fill=cyan)
-        gd.ellipse(((cx - 120)//4, 340//4, (cx + 120)//4, 445//4), fill=glow_acc)
-        for side in (-1, 1):
-            pts = [(cx, 375)] + [(cx + side * k * 28, 375 + k * 9 + math.sin(global_t * 36 + k * 2.1) * 14) for k in range(1, 7)]
-            fd.line(pts, fill=accent, width=4)
-        pt1, pt2 = (cx + 125, 450), (cx - 120, 725)
+    elif scene_type == "micro_magnifier":
+        draw_stickman(fd, 185, ground_y, scale=1.06, pose="magnify", mood="happy", lip=lip_val, t=global_t, accent=accent)
+        lx, ly, lr = 485, 515, 165
+        gd.ellipse(((lx - lr)//4, (ly - lr)//4, (lx + lr)//4, (ly + lr)//4), fill=pal["glow"])
+        fd.line([(295, 680), (lx - 105, ly + 105)], fill=gold, width=18)
+        fd.ellipse((lx - lr, ly - lr, lx + lr, ly + lr), fill=(10, 18, 30, 255), outline=gold, width=10)
+        for k in range(14):
+            a = global_t * (1.8 + (k % 3) * 0.7) + k * 0.9
+            rad = 32 + (k % 4) * 32
+            px, py = lx + math.cos(a) * rad, ly + math.sin(a) * rad
+            fd.ellipse((px - 10, py - 10, px + 10, py + 10), fill=accent if k % 2 == 0 else gold)
+        fd.text((lx - 85, ly + lr + 20), sanitize_ascii(b_head).upper()[:16], font=get_font(22, mono=True), fill=gold)
 
-    elif template_name == "jet_turbine_cross_section":
-        fd.rounded_rectangle((70, 440, W - 70, 820), radius=58, fill=(16, 24, 38, 255), outline=steel_lt, width=5)
-        fd.rounded_rectangle((112, 482, W - 112, 778), radius=36, fill=steel_dk, outline=(55, 78, 108, 220), width=2)
-        fd.rectangle((136, cy - 22, W - 136, cy + 22), fill=(52, 66, 88, 255), outline=gold, width=3)
-        for bx, col_b, sp in ((190, cyan, 12.0), (280, cyan, 15.0), (440, (255, 145, 45, 255), 18.0), (530, red, 18.0)):
-            for k in range(6):
-                off = math.sin(global_t * sp + k * 1.05) * 102
-                fd.rounded_rectangle((bx - 12, cy + off - 17, bx + 12, cy + off + 17), radius=4, fill=col_b)
-        gd.ellipse(((cx - 105)//4, (cy - 105)//4, (cx + 105)//4, (cy + 105)//4), fill=(255, 110, 35, 195))
-        for row_y in (525, 635, 745):
-            ax = 125 + ((global_t * 380 + row_y) % 415)
-            acol = cyan if ax < cx else (255, 120, 45, 255)
-            draw_arrow(fd, (ax, row_y), (min(W - 120, ax + 72), row_y), acol, width=4)
-        pt1, pt2 = (280, 530), (475, 725)
+    elif scene_type == "analogy_prop":
+        draw_edu_card(fd, (44, 190, W - 44, 410), f"ANALOGY: {b_head}", b_l1, b_l2, gold, pal["card_bg"])
+        draw_topic_prop(fd, gd, 200, 675, prop_t, global_t, gold)
+        draw_stickman(fd, 505, ground_y, scale=1.10, pose="explain", mood="happy", lip=lip_val, t=global_t, accent=gold, facing=-1)
 
-    elif template_name == "submarine_pressure_hull":
-        gd.ellipse(((cx - 210)//4, (cy - 210)//4, (cx + 210)//4, (cy + 210)//4), fill=glow_acc)
-        fd.ellipse((cx - 195, cy - 195, cx + 195, cy + 195), fill=(18, 32, 52, 255), outline=cyan, width=5)
-        fd.ellipse((cx - 150, cy - 150, cx + 150, cy + 150), fill=steel_dk, outline=gold, width=12)
-        for ang_d in range(0, 360, 30):
-            a = math.radians(ang_d)
-            fd.line([(cx + math.cos(a)*152, cy + math.sin(a)*152), (cx + math.cos(a)*192, cy + math.sin(a)*192)], fill=steel_lt, width=4)
-        for ang_d in range(0, 360, 45):
-            a = math.radians(ang_d)
-            pulse = 250 - ((global_t * 58) % 34)
-            draw_arrow(fd, (cx + math.cos(a) * (pulse + 44), cy + math.sin(a) * (pulse + 44)), (cx + math.cos(a) * pulse, cy + math.sin(a) * pulse), accent, width=5)
-        sw_a = global_t * 2.6
-        fd.line([(cx, cy), (cx + math.cos(sw_a)*132, cy + math.sin(sw_a)*132)], fill=cyan, width=4)
-        fd.ellipse((cx - 65, cy - 65, cx + 65, cy + 65), outline=(45, 110, 145, 180), width=2)
-        pt1, pt2 = (cx + 150, cy - 110), (cx - 135, cy + 135)
+    elif scene_type == "brain_eureka":
+        bx, by = W // 2, 330 + math.sin(global_t * 5.0) * 8
+        gd.ellipse(((bx - 135)//4, (by - 135)//4, (bx + 135)//4, (by + 135)//4), fill=(255, 215, 45, 205))
+        for deg in range(0, 360, 30):
+            a = math.radians(deg) + global_t * 0.9
+            fd.line([(bx + math.cos(a) * 82, by + math.sin(a) * 82), (bx + math.cos(a) * 118, by + math.sin(a) * 118)], fill=gold, width=6)
+        fd.ellipse((bx - 64, by - 64, bx + 64, by + 64), fill=(255, 232, 95, 255), outline=white, width=4)
+        fd.rounded_rectangle((bx - 26, by + 56, bx + 26, by + 84), radius=6, fill=(135, 152, 175, 255))
+        draw_stickman(fd, W // 2, ground_y, scale=1.12, pose="eureka", mood="happy", lip=lip_val, t=global_t, accent=gold)
+        itxt = sanitize_ascii(b_head).upper()[:22]
+        fi = get_font(24)
+        ibb = fd.textbbox((0, 0), itxt, font=fi)
+        iw = (ibb[2] - ibb[0]) + 34
+        fd.rounded_rectangle(((W - iw) // 2, 442, (W + iw) // 2, 488), radius=12, fill=pal["card_bg"], outline=gold, width=2)
+        fd.text(((W - (ibb[2] - ibb[0])) // 2, 451), itxt, font=fi, fill=gold)
 
-    elif template_name == "dam_radial_spillway":
-        fd.rectangle((60, 480, 330, 880), fill=(18, 66, 112, 185))
-        for wi in range(5):
-            wy = 515 + wi * 70 + math.sin(global_t * 4.5 + wi) * 6
-            draw_arrow(fd, (90, wy), (285, wy), cyan, width=4)
-        fd.polygon([(275, 880), (315, 430), (395, 430), (470, 880)], fill=steel, outline=steel_lt, width=4)
-        pivot = (545, 625)
-        gate_ang = math.sin(global_t * 1.4) * 0.16
-        arc_pts = [(pivot[0] + math.cos(math.pi + gate_ang + k * 0.10) * 185,
-                    pivot[1] + math.sin(math.pi + gate_ang + k * 0.10) * 185) for k in range(-4, 5)]
-        fd.line(arc_pts, fill=gold, width=10)
-        fd.line([pivot, arc_pts[0]], fill=gold, width=5)
-        fd.line([pivot, arc_pts[-1]], fill=gold, width=5)
-        fd.ellipse((pivot[0] - 18, pivot[1] - 18, pivot[0] + 18, pivot[1] + 18), fill=accent, outline=(255, 250, 220, 255), width=3)
-        gd.ellipse(((pivot[0]-55)//4, (pivot[1]-55)//4, (pivot[0]+55)//4, (pivot[1]+55)//4), fill=glow_acc)
-        pt1, pt2 = (365, 585), pivot
+    elif scene_type == "versus_split":
+        fd.line([(W // 2, 210), (W // 2, 920)], fill=(70, 92, 122, 190), width=3)
+        draw_edu_card(fd, (34, 215, 342, 420), "WRONG WAY", b_l1, "", red, (32, 14, 20, 235))
+        draw_edu_card(fd, (378, 215, W - 34, 420), "SCIENCE WAY", b_l2, "", green, (12, 30, 28, 235))
+        draw_stickman(fd, 185, ground_y, scale=0.95, pose="shocked", mood="shocked", lip=lip_val * 0.4, t=global_t, accent=red)
+        draw_stickman(fd, 535, ground_y, scale=0.95, pose="cool", mood="happy", lip=lip_val, t=global_t, accent=green, sunglasses=True)
+        fd.ellipse((W // 2 - 36, 515, W // 2 + 36, 587), fill=(18, 24, 38, 255), outline=gold, width=4)
+        fd.text((W // 2 - 20, 535), "VS", font=get_font(28), fill=gold)
 
-    elif template_name == "high_voltage_tower_grid":
-        fd.line([(cx - 115, 885), (cx - 28, 365)], fill=steel_lt, width=5)
-        fd.line([(cx + 115, 885), (cx + 28, 365)], fill=steel_lt, width=5)
-        for y_cr in range(440, 840, 80):
-            w_cr = 42 + int((y_cr - 365) * 0.16)
-            fd.line([(cx - w_cr, y_cr), (cx + w_cr, y_cr + 60)], fill=(70, 92, 122, 210), width=3)
-            fd.line([(cx + w_cr, y_cr), (cx - w_cr, y_cr + 60)], fill=(70, 92, 122, 210), width=3)
-        for arm_y, arm_w in ((445, 185), (565, 235), (690, 200)):
-            fd.line([(cx - arm_w, arm_y), (cx + arm_w, arm_y)], fill=gold, width=6)
-            for side in (-1, 1):
-                ix, iy = cx + side * arm_w, arm_y + 18
-                gd.ellipse((ix/4 - 14, iy/4 - 14, ix/4 + 14, iy/4 + 14), fill=glow_acc)
-                fd.ellipse((ix - 10, iy - 10, ix + 10, iy + 10), fill=accent)
-                pts = [(ix, iy)] + [(ix + math.sin(global_t * 34 + k * 2.5 + arm_y) * 22, iy + k * 14) for k in range(1, 6)]
-                fd.line(pts, fill=accent, width=3)
-        pt1, pt2 = (cx + 185, 463), (cx - 180, 708)
+    elif scene_type == "danger_panic":
+        tx, ty = 545, 340 + math.sin(global_t * 10.0) * 10
+        gd.ellipse(((tx - 110)//4, (ty - 110)//4, (tx + 110)//4, (ty + 110)//4), fill=(255, 65, 55, 195))
+        fd.polygon([(tx, ty - 82), (tx + 86, ty + 68), (tx - 86, ty + 68)], fill=(45, 12, 16, 255), outline=red, width=8)
+        fd.text((tx - 13, ty - 34), "!", font=get_font(78), fill=gold)
+        draw_edu_card(fd, (40, 200, 415, 395), f"DANGER: {b_head}", b_l1, b_l2, red, pal["card_bg"])
+        run_x = 240 + int(math.sin(global_t * 3.5) * 45)
+        draw_stickman(fd, run_x, ground_y, scale=1.10, pose="panic", mood="panic", lip=lip_val, t=global_t, accent=red)
+        for li in range(5):
+            ly = 620 + li * 48
+            lx = run_x + 125 + ((int(global_t * 260) + li * 37) % 120)
+            fd.line([(lx, ly), (lx + 55, ly)], fill=(255, 110, 95, 180), width=4)
 
-    elif template_name == "aircraft_wing_airflow":
-        foil = [(130, 650), (170, 575), (275, 535), (425, 555), (595, 625), (430, 650), (245, 665)]
-        fd.polygon(foil, fill=steel, outline=gold, width=5)
-        for sx in (245, 345, 445):
-            fd.line([(sx, 550), (sx, 652)], fill=steel_lt, width=4)
-        for si in range(5):
-            off = (global_t * 320 + si * 115) % 540
-            ux = 80 + off
-            uy = 505 - math.sin(min(1.0, max(0.0, (ux - 120) / 480.0)) * math.pi) * 65
-            draw_arrow(fd, (ux, uy), (ux + 62, uy), cyan, width=3)
-            ly = 720 + math.sin(min(1.0, max(0.0, (ux - 120) / 480.0)) * math.pi) * 25
-            draw_arrow(fd, (ux, ly), (ux + 55, ly), gold, width=3)
-        gd.ellipse(((cx - 120)//4, 430//4, (cx + 120)//4, 560//4), fill=glow_acc)
-        for lx in (255, 355, 455):
-            draw_arrow(fd, (lx, 530), (lx, 425 - int(math.sin(global_t * 4) * 10)), accent, width=5)
-        pt1, pt2 = (355, 460), (345, 625)
+    elif scene_type == "shield_safe":
+        draw_edu_card(fd, (44, 185, W - 44, 385), f"SAFE: {b_head}", b_l1, b_l2, green, pal["card_bg"])
+        gd.ellipse(((W//2 - 200)//4, 490//4, (W//2 + 200)//4, 920//4), fill=(42, 225, 165, 155))
+        fd.arc((W // 2 - 195, 515, W // 2 + 195, 1080), 190, 350, fill=green, width=10)
+        fd.arc((W // 2 - 182, 528, W // 2 + 182, 1068), 192, 348, fill=accent, width=4)
+        for k in range(5):
+            a = math.radians(215 + k * 28)
+            r_in = 205 + ((global_t * 95 + k * 24) % 55)
+            p1 = (W // 2 + math.cos(a) * (r_in + 36), 790 + math.sin(a) * (r_in + 36))
+            p2 = (W // 2 + math.cos(a) * r_in, 790 + math.sin(a) * r_in)
+            fd.line([p1, p2], fill=red, width=5)
+        draw_stickman(fd, W // 2, ground_y, scale=1.10, pose="cool", mood="happy", lip=lip_val, t=global_t, accent=green, sunglasses=True)
 
-    elif template_name == "gearbox_hydraulic_cutaway":
-        gd.ellipse(((cx - 170)//4, (cy - 170)//4, (cx + 170)//4, (cy + 170)//4), fill=glow_acc)
-        draw_gear(fd, 285, 560, 128, 98, 12, global_t * 1.9, steel, gold)
-        draw_gear(fd, 478, 675, 92, 68, 9, -global_t * 2.53 + 0.35, steel, cyan)
-        stroke = math.sin(global_t * 4.0) * 58
-        fd.rounded_rectangle((130, 775, 410, 845), radius=10, fill=steel_dk, outline=steel_lt, width=3)
-        fd.rectangle((145, 785, 290 + stroke, 835), fill=(accent[0], accent[1], accent[2], 145))
-        fd.rectangle((290 + stroke, 782, 316 + stroke, 838), fill=gold)
-        fd.rectangle((316 + stroke, 800, 565 + stroke * 0.5, 820), fill=steel_lt)
-        pt1, pt2 = (285, 560), (310, 810)
-
-    elif template_name == "suspension_bridge_vectors":
-        for tx in (190, 530):
-            fd.rectangle((tx - 16, 405, tx + 16, 875), fill=steel, outline=steel_lt, width=3)
-            fd.line([(tx - 32, 480), (tx + 32, 480)], fill=steel_lt, width=5)
-        sag = math.sin(global_t * 2.8) * 14
-        pts = [(x, 425 + (1.0 - ((x - cx) / 290.0) ** 2) * (255 + sag)) for x in range(70, W - 69, 20)]
-        fd.line(pts, fill=gold, width=6)
-        fd.line([(55, 745), (W - 55, 745)], fill=cyan, width=8)
-        for px, py in pts[::2]:
-            if py < 740:
-                fd.line([(px, py), (px, 745)], fill=(100, 215, 255, 195), width=2)
-        for lx in (270, 360, 450):
-            draw_arrow(fd, (lx, 750), (lx, 830), accent, width=4)
-        gd.ellipse(((cx - 110)//4, 640//4, (cx + 110)//4, 760//4), fill=glow_acc)
-        pt1, pt2 = (360, 675), (360, 745)
-
-    elif template_name == "reactor_cooling_loop":
-        gd.ellipse(((cx - 150)//4, (cy - 150)//4, (cx + 150)//4, (cy + 150)//4), fill=glow_acc)
-        fd.rounded_rectangle((115, 455, W - 115, 815), radius=48, fill=(14, 22, 36, 180), outline=cyan, width=5)
-        fd.ellipse((cx - 115, cy - 115, cx + 115, cy + 115), fill=(26, 18, 24, 255), outline=gold, width=6)
-        for rod_x in (-52, 0, 52):
-            ry_off = int(math.sin(global_t * 2.2) * 26)
-            fd.rounded_rectangle((cx + rod_x - 10, cy - 80 + ry_off, cx + rod_x + 10, cy + 65 + ry_off), radius=5, fill=accent)
-        for ci in range(10):
-            u = ((global_t * 0.28 + ci * 0.1) % 1.0)
-            if u < 0.25:
-                px, py = 115 + (u / 0.25) * (W - 230), 455
-            elif u < 0.50:
-                px, py = W - 115, 455 + ((u - 0.25) / 0.25) * 360
-            elif u < 0.75:
-                px, py = W - 115 - ((u - 0.50) / 0.25) * (W - 230), 815
-            else:
-                px, py = 115, 815 - ((u - 0.75) / 0.25) * 360
-            fd.ellipse((px - 9, py - 9, px + 9, py + 9), fill=gold if u < 0.5 else cyan)
-        pt1, pt2 = (cx, cy - 65), (W - 115, cy)
-
-    elif template_name == "tunnel_shield_cutter":
-        gd.ellipse(((cx - 185)//4, (cy - 185)//4, (cx + 185)//4, (cy + 185)//4), fill=glow_acc)
-        draw_gear(fd, cx, cy, 188, 152, 16, global_t * 2.0, steel, gold)
-        draw_gear(fd, cx, cy, 112, 84, 10, -global_t * 3.1, steel_dk, cyan)
-        for bi in range(6):
-            a = global_t * 2.0 + bi * math.pi / 3
-            fd.line([(cx, cy), (cx + math.cos(a)*175, cy + math.sin(a)*175)], fill=gold, width=5)
-        for ang_d in (210, 270, 330):
-            a = math.radians(ang_d)
-            draw_arrow(fd, (cx + math.cos(a)*265, cy + math.sin(a)*265), (cx + math.cos(a)*205, cy + math.sin(a)*205), accent, width=5)
-        pt1, pt2 = (cx, cy - 165), (cx + 95, cy + 85)
-
-    elif template_name == "electric_transformer_coil":
-        fd.rounded_rectangle((175, 475, 545, 795), radius=22, fill=steel, outline=steel_lt, width=6)
-        fd.rounded_rectangle((245, 545, 475, 725), radius=12, fill=steel_dk, outline=(65, 92, 126, 220), width=3)
-        gd.ellipse(((cx - 160)//4, (cy - 120)//4, (cx + 160)//4, (cy + 120)//4), fill=glow_acc)
-        for wi in range(6):
-            wy = 520 + wi * 38
-            fd.rounded_rectangle((148, wy, 268, wy + 20), radius=8, fill=(215, 132, 48, 255), outline=gold, width=2)
-            fd.rounded_rectangle((452, wy, 572, wy + 20), radius=8, fill=(215, 132, 48, 255), outline=cyan, width=2)
-        for fi in range(8):
-            u = ((global_t * 0.42 + fi * 0.125) % 1.0)
-            if u < 0.25:
-                px, py = 210 + (u / 0.25) * 300, 510
-            elif u < 0.50:
-                px, py = 510, 510 + ((u - 0.25) / 0.25) * 250
-            elif u < 0.75:
-                px, py = 510 - ((u - 0.50) / 0.25) * 300, 760
-            else:
-                px, py = 210, 760 - ((u - 0.75) / 0.25) * 250
-            fd.ellipse((px - 8, py - 8, px + 8, py + 8), fill=accent)
-        pt1, pt2 = (205, 550), (512, 710)
-
-    elif template_name == "ship_propeller_hull":
-        fd.polygon([(65, 435), (410, 435), (365, 715), (65, 715)], fill=steel, outline=steel_lt, width=5)
-        fd.rectangle((140, 610, 445, 650), fill=(60, 76, 102, 255), outline=gold, width=3)
-        pcx, pcy = 460, 630
-        gd.ellipse(((pcx - 135)//4, (pcy - 135)//4, (pcx + 135)//4, (pcy + 135)//4), fill=glow_acc)
-        for bi in range(5):
-            a = global_t * 4.5 + bi * (2.0 * math.pi / 5.0)
-            bx = pcx + math.cos(a) * 115
-            by = pcy + math.sin(a) * 115
-            fd.line([(pcx, pcy), (bx, by)], fill=gold, width=22)
-            fd.ellipse((bx - 16, by - 16, bx + 16, by + 16), fill=gold)
-        fd.ellipse((pcx - 28, pcy - 28, pcx + 28, pcy + 28), fill=(255, 240, 170, 255), outline=steel, width=3)
-        for k in range(6):
-            ox = 510 + ((global_t * 210 + k * 34) % 145)
-            oy = 530 + (k * 39) % 210
-            fd.ellipse((ox - 9, oy - 9, ox + 9, oy + 9), outline=cyan, width=3)
-        pt1, pt2 = (pcx, pcy - 95), (275, 630)
-
-    elif template_name == "water_tank_pipe_analogy":
-        fd.rounded_rectangle((115, 420, 325, 650), radius=18, fill=(18, 30, 48, 255), outline=steel_lt, width=5)
-        w_lvl = 485 + math.sin(global_t * 2.5) * 10
-        fd.rectangle((122, w_lvl, 318, 644), fill=(26, 138, 205, 185))
-        fd.line([(122, w_lvl), (318, w_lvl)], fill=cyan, width=4)
-        fd.rectangle((325, 585, 565, 625), fill=(18, 34, 54, 255), outline=steel_lt, width=4)
-        fd.rectangle((525, 625, 565, 795), fill=(18, 34, 54, 255), outline=steel_lt, width=4)
-        vx, vy = 435, 605
-        is_open = (theme_mode != "danger")
-        v_col = cyan if is_open else red
-        gd.ellipse(((vx - 55)//4, (vy - 55)//4, (vx + 55)//4, (vy + 55)//4), fill=glow_acc)
-        fd.ellipse((vx - 26, vy - 26, vx + 26, vy + 26), fill=steel_dk, outline=gold, width=5)
-        fd.line([(vx, vy - 24), (vx, vy - 56)], fill=gold, width=6)
-        fd.line([(vx - 30, vy - 56), (vx + 30, vy - 56)], fill=v_col, width=7)
-        if is_open:
-            for k in range(3):
-                ax = 340 + ((global_t * 180 + k * 65) % 180)
-                draw_arrow(fd, (ax, 605), (min(535, ax + 36), 605), cyan, width=4, head_len=10)
-            for k in range(3):
-                ay = 640 + ((global_t * 210 + k * 55) % 160)
-                fd.ellipse((538, ay, 552, ay + 18), fill=cyan)
-        else:
-            fd.line([(vx, 585), (vx, 625)], fill=red, width=8)
-            draw_arrow(fd, (335, 605), (402, 605), gold, width=4, head_len=10)
-        pt1, pt2 = (220, 520), (vx, vy)
-
-    elif template_name == "pressure_cooker_valve":
-        gd.ellipse(((cx - 155)//4, (cy - 110)//4, (cx + 155)//4, (cy + 140)//4), fill=glow_acc)
-        fd.rounded_rectangle((175, 575, 545, 855), radius=34, fill=steel, outline=steel_lt, width=6)
-        fd.rounded_rectangle((198, 605, 522, 835), radius=20, fill=steel_dk, outline=(65, 92, 124, 220), width=2)
-        fd.rounded_rectangle((545, 625, 650, 658), radius=10, fill=(28, 32, 42, 255), outline=steel_lt, width=3)
-        fd.rectangle((202, 745, 518, 832), fill=(225, 115, 38, 175))
-        for px in (260, 360, 460):
-            py_s = 735 - ((global_t * 110 + px) % 90)
-            draw_arrow(fd, (px, py_s + 36), (px, py_s), accent, width=4, head_len=11)
-        lift = abs(math.sin(global_t * 6.5)) * 24
-        fd.rounded_rectangle((165, 545, 555, 582), radius=14, fill=(45, 58, 80, 255), outline=gold, width=4)
-        fd.rounded_rectangle((cx - 24, 480 - lift, cx + 24, 545 - lift), radius=8, fill=gold, outline=(255, 248, 210, 255), width=3)
-        for st in range(5):
-            su = (global_t * 1.4 + st * 0.2) % 1.0
-            sy = 470 - lift - su * 130
-            sr = 12 + su * 28
-            sx = cx + math.sin(st * 1.9 + global_t * 4) * (16 + su * 45)
-            fd.ellipse((sx - sr, sy - sr, sx + sr, sy + sr), outline=cyan, width=3)
-        pt1, pt2 = (cx, 505 - int(lift)), (360, 690)
-
-    elif template_name == "bird_single_wire":
-        wy = 695
-        fd.line([(55, wy), (W - 55, wy)], fill=gold, width=8)
-        for pi in range(6):
-            px = 65 + ((global_t * 260 + pi * 105) % (W - 130))
-            fd.ellipse((px - 7, wy - 7, px + 7, wy + 7), fill=accent)
-        fd.line([(55, 845), (W - 55, 845)], fill=(65, 95, 130, 170), width=4)
-        bob = math.sin(global_t * 3.5) * 4
-        bx, by = cx, wy - 8 + bob
-        gd.ellipse(((bx - 130)//4, (by - 155)//4, (bx + 130)//4, (by + 30)//4), fill=glow_acc)
-        for fx in (bx - 24, bx + 24):
-            fd.line([(fx, by - 40), (fx, wy)], fill=gold, width=6)
-            fd.ellipse((fx - 10, wy - 6, fx + 10, wy + 10), fill=cyan, outline=gold, width=2)
-        tail_w = math.sin(global_t * 4.2) * 8
-        fd.polygon([(bx - 65, by - 75), (bx - 165, by - 35 + tail_w), (bx - 150, by - 12 + tail_w), (bx - 55, by - 48)],
-                   fill=(24, 36, 56, 255), outline=cyan, width=4)
-        fd.ellipse((bx - 88, by - 135, bx + 78, by - 35), fill=(32, 46, 70, 255), outline=gold, width=4)
-        fd.arc((bx - 55, by - 115, bx + 55, by - 45), 10, 195, fill=cyan, width=4)
-        hx, hy = bx + 64, by - 140 + math.sin(global_t * 2.5) * 4
-        fd.ellipse((hx - 36, hy - 36, hx + 36, hy + 36), fill=(32, 46, 70, 255), outline=gold, width=4)
-        fd.polygon([(hx + 32, hy - 10), (hx + 72, hy - 2), (hx + 32, hy + 12)], fill=gold)
-        if (global_t % 3.4) < 3.25:
-            fd.ellipse((hx + 6, hy - 14, hx + 20, hy), fill=cyan)
-        pt1, pt2 = (hx, hy - 10), (bx - 24, wy)
-
-    elif template_name == "bird_wing_short_circuit":
-        y_top, y_bot = 545, 765
-        fd.line([(55, y_top), (W - 55, y_top)], fill=red, width=7)
-        fd.line([(55, y_bot), (W - 55, y_bot)], fill=gold, width=7)
-        flap = math.sin(global_t * 9.0) * 18
-        gd.ellipse(((cx - 210)//4, (cy - 140)//4, (cx + 210)//4, (cy + 140)//4), fill=(255, 65, 50, 195))
-        fd.ellipse((cx - 42, cy - 55, cx + 42, cy + 55), fill=(36, 22, 28, 255), outline=gold, width=4)
-        fd.ellipse((cx - 22, cy - 88, cx + 22, cy - 46), fill=(36, 22, 28, 255), outline=gold, width=3)
-        lw_tip = (cx - 215, y_top + 4 + flap * 0.4)
-        rw_tip = (cx + 215, y_bot - 4 - flap * 0.4)
-        fd.polygon([(cx - 28, cy - 20), (cx - 120, cy - 85), lw_tip, (cx - 145, cy + 12), (cx - 32, cy + 25)],
-                   fill=(42, 24, 30, 255), outline=red, width=4)
-        fd.polygon([(cx + 28, cy - 20), (cx + 145, cy - 10), rw_tip, (cx + 120, cy + 85), (cx + 32, cy + 25)],
-                   fill=(42, 24, 30, 255), outline=red, width=4)
-        bolt = [lw_tip] + [
-            (lw_tip[0] + (rw_tip[0] - lw_tip[0]) * (k / 9.0),
-             lw_tip[1] + (rw_tip[1] - lw_tip[1]) * (k / 9.0) + math.sin(global_t * 42 + k * 2.7) * 20)
-            for k in range(1, 9)
-        ] + [rw_tip]
-        fd.line(bolt, fill=(255, 245, 160, 255), width=6)
-        pt1, pt2 = lw_tip, rw_tip
+    elif scene_type == "mind_blown":
+        cx_m, cy_m = W // 2, 540
+        gd.ellipse(((cx_m - 190)//4, (cy_m - 190)//4, (cx_m + 190)//4, (cy_m + 190)//4), fill=(255, 195, 55, 195))
+        for k in range(16):
+            a = global_t * 1.1 + k * (2.0 * math.pi / 16.0)
+            r0 = 90 + (k % 3) * 28
+            r1 = 175 + math.sin(global_t * 6.0 + k) * 32
+            fd.line([(cx_m + math.cos(a) * r0, cy_m + math.sin(a) * r0), (cx_m + math.cos(a) * r1, cy_m + math.sin(a) * r1)],
+                    fill=gold if k % 2 == 0 else accent, width=5)
+            fd.ellipse((cx_m + math.cos(a) * r1 - 6, cy_m + math.sin(a) * r1 - 6,
+                        cx_m + math.cos(a) * r1 + 6, cy_m + math.sin(a) * r1 + 6), fill=white)
+        draw_edu_card(fd, (56, 188, W - 56, 355), b_head, b_l1, b_l2, gold, pal["card_bg"])
+        draw_stickman(fd, W // 2, ground_y, scale=1.16, pose="shocked", mood="happy", lip=lip_val, t=global_t, accent=gold)
 
     else:
-        fd.rounded_rectangle((110, 440, W - 110, 825), radius=24, fill=steel_dk, outline=steel_lt, width=4)
-        draw_rivets(fd, (110, 440, W - 110, 825))
-        fd.ellipse((185, 595, 235, 645), fill=gold)
-        fd.ellipse((485, 595, 535, 645), fill=gold)
-        trip_u = min(1.0, max(0.0, (local_t / max(0.5, scene_dur) - 0.25) * 2.2))
-        arm_ang = -trip_u * 0.78
-        end_x = 210 + math.cos(arm_ang) * 295
-        end_y = 620 + math.sin(arm_ang) * 295
-        fd.line([(210, 620), (end_x, end_y)], fill=accent, width=10)
-        gd.ellipse((int(end_x)//4 - 18, int(end_y)//4 - 18, int(end_x)//4 + 18, int(end_y)//4 + 18), fill=glow_acc)
-        wpts = [(wx, 760 + math.sin(wx * 0.06 + global_t * 18.0) * (32 if trip_u < 0.35 else 4)) for wx in range(140, W - 140, 12)]
-        fd.line(wpts, fill=green if trip_u >= 0.35 else red, width=4)
-        pt1, pt2 = (int(end_x), int(end_y)), (360, 760)
-
-    if impact and local_t < 0.45:
-        ru = local_t / 0.45
-        rr = int(35 + ru * 280)
-        ra = int((1.0 - ru) * 220)
-        fd.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=(accent[0], accent[1], accent[2], ra), width=5)
-
-    draw_cad_callout(fd, pt1, (205, 355), callout_1, gold)
-    draw_cad_callout(fd, pt2, (515, 905), callout_2, accent)
+        draw_edu_card(fd, (52, 195, W - 52, 375), b_head, b_l1, b_l2, green, pal["card_bg"])
+        draw_stickman(fd, W // 2, 825, scale=1.06, pose="wave", mood="happy", lip=lip_val, t=global_t, accent=gold)
+        pulse = 1.0 + math.sin(global_t * 8.0) * 0.05
+        bw_c = int(340 * pulse)
+        bh_c = int(72 * pulse)
+        bx0 = (W - bw_c) // 2
+        by0 = 865 - bh_c // 2
+        gd.ellipse(((bx0)//4, (by0)//4, (bx0 + bw_c)//4, (by0 + bh_c)//4), fill=(255, 55, 55, 190))
+        fd.rounded_rectangle((bx0, by0, bx0 + bw_c, by0 + bh_c), radius=20, fill=(230, 36, 44, 255), outline=gold, width=4)
+        fsb = get_font(34)
+        sbb = fd.textbbox((0, 0), "SUBSCRIBE!", font=fsb)
+        fd.text(((W - (sbb[2] - sbb[0])) // 2, by0 + (bh_c - (sbb[3] - sbb[1])) // 2 - 3), "SUBSCRIBE!", font=fsb, fill=white)
 
     glow_low = glow_low.filter(ImageFilter.GaussianBlur(radius=10))
     glow_hi = glow_low.resize((W, H), Image.BILINEAR)
     comp = Image.alpha_composite(bg_img, glow_hi)
     comp = Image.alpha_composite(comp, fg)
 
-    if impact and local_t < 0.20:
-        k = 1.0 - (local_t / 0.20)
-        comp = Image.alpha_composite(comp, Image.new("RGBA", (W, H), (255, 225, 165, int(k * 65))))
+    if impact and local_t < 0.18:
+        k = 1.0 - (local_t / 0.18)
+        comp = Image.alpha_composite(comp, Image.new("RGBA", (W, H), (255, 232, 175, int(k * 55))))
 
-    if local_t < 0.14:
-        a = int((1.0 - local_t / 0.14) * 185)
+    if local_t < 0.12:
+        a = int((1.0 - local_t / 0.12) * 185)
         comp = Image.alpha_composite(comp, Image.new("RGBA", (W, H), (0, 0, 0, a)))
-    elif (scene_dur - local_t) < 0.12:
-        a = int((1.0 - max(0.0, scene_dur - local_t) / 0.12) * 185)
+    elif (scene_dur - local_t) < 0.10:
+        a = int((1.0 - max(0.0, scene_dur - local_t) / 0.10) * 185)
         comp = Image.alpha_composite(comp, Image.new("RGBA", (W, H), (0, 0, 0, a)))
 
     return comp
@@ -1522,7 +1255,7 @@ def draw_karaoke_subtitle(img_rgba, wlist, bs, be, gt):
     pad_x, pad_y = 22, 12
     d.rounded_rectangle(
         (x0 - pad_x, y_center - max_h // 2 - pad_y, x0 + total_w + pad_x, y_center + max_h // 2 + pad_y),
-        radius=16, fill=(8, 12, 22, 235), outline=(52, 218, 255, 220), width=2
+        radius=16, fill=(8, 12, 22, 238), outline=(66, 218, 255, 220), width=2
     )
 
     cx = x0
@@ -1540,57 +1273,41 @@ def draw_progress_bar(img_rgba, progress):
     d = ImageDraw.Draw(img_rgba)
     d.rectangle((0, H - 8, W, H), fill=(18, 26, 40, 255))
     bw = int(W * min(1.0, max(0.0, progress)))
-    d.rectangle((0, H - 8, bw, H), fill=(52, 218, 255, 255))
+    d.rectangle((0, H - 8, bw, H), fill=(255, 212, 62, 255))
 
-def pick_unique_templates(scenes):
+def assign_unique_stickman_scenes(scenes):
     chosen = []
     used = set()
-    generic_rotation = [
-        "split_vs_comparison",
-        "micro_atomic_zoom",
-        "force_stress_heatmap",
-        "analog_gauge_dashboard",
-        "gearbox_hydraulic_cutaway",
-        "failsafe_circuit_breaker",
-    ]
+    n = len(scenes)
     for idx, sc in enumerate(scenes):
-        tpl = str(sc.get("visual_template", "")).strip().lower()
-        if tpl not in CUTAWAY_TEMPLATES or tpl in used:
+        st = str(sc.get("stickman_scene", "")).strip().lower()
+        if idx == n - 1:
+            st = "cta_subscribe"
+        elif st not in STICKMAN_SCENES or st in used:
             picked = None
-            for cand in generic_rotation + CUTAWAY_TEMPLATES:
-                if cand not in used:
+            for cand in STICKMAN_SCENES:
+                if cand != "cta_subscribe" and cand not in used:
                     picked = cand
                     break
-            tpl = picked or CUTAWAY_TEMPLATES[idx % len(CUTAWAY_TEMPLATES)]
-        used.add(tpl)
-        chosen.append(tpl)
+            st = picked or STICKMAN_SCENES[idx % (len(STICKMAN_SCENES) - 1)]
+        used.add(st)
+        chosen.append(st)
     return chosen
 
-def render_cutaway_reel(script_obj, voice_style, watermark):
+def render_stickman_edu_reel(script_obj, voice_style, watermark, attempt_no=1):
     scenes = script_obj["scenes"][:15]
     scene_auds, voice_eng = synth_all_scenes_consistent_voice(scenes, voice_style)
     impact_flags = [bool(sc.get("impact_sfx", i in (1, 4, 8, len(scenes)))) for i, sc in enumerate(scenes, 1)]
 
-    mix_wav = os.path.join(WORK_DIR, "master_audio.wav")
+    mix_wav = os.path.join(WORK_DIR, f"master_audio_{attempt_no}.wav")
     timings, total_dur, lip_env = build_cinematic_audio(scene_auds, impact_flags, mix_wav)
     subs = build_karaoke_subtitles(scenes, timings)
     log(f"Master Audio + BGM ready: {total_dur:.1f}s ({len(lip_env)} frames | Locked Voice: {voice_eng})")
 
-    flow_clips = find_flow_pro_clips()
-    decoded_flow = {}
-    if flow_clips:
-        log(f"=== GOOGLE FLOW PRO CLIPS DETECTED ({len(flow_clips)} files in {FLOW_CLIPS_DIR}/)! Mixing real clips! ===")
-        for idx, (t0, t1, sdur) in enumerate(timings):
-            if idx < len(flow_clips):
-                nf = max(1, int(math.ceil(sdur * FPS)) + 2)
-                frames_f = decode_video_clip_frames(flow_clips[idx], nf)
-                if frames_f:
-                    decoded_flow[idx] = frames_f
-
     bgs = {
-        "blueprint": make_cad_blueprint_bg("blueprint"),
-        "danger": make_cad_blueprint_bg("danger"),
-        "safe": make_cad_blueprint_bg("safe"),
+        "chalkboard": make_edu_chalkboard_bg("chalkboard"),
+        "alert": make_edu_chalkboard_bg("alert"),
+        "eureka": make_edu_chalkboard_bg("eureka"),
     }
 
     wm_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -1601,13 +1318,13 @@ def render_cutaway_reel(script_obj, voice_style, watermark):
         wbb = wd.textbbox((0, 0), wtxt, font=wf)
         wd.text(((W - (wbb[2] - wbb[0])) // 2, 1180), wtxt, font=wf, fill=(165, 188, 216, 200))
 
-    templates = pick_unique_templates(scenes)
-    top_title = str(script_obj.get("top_title") or script_obj.get("topic_slug") or "ENGINEERING").strip()
-    slug = re.sub(r"[^a-zA-Z0-9]+", "_", script_obj.get("topic_slug", "cad_reel")).strip("_")[:32] or "cad_reel"
-    out_mp4 = os.path.join(OUT_DIR, f"{slug}.mp4")
+    scene_types = assign_unique_stickman_scenes(scenes)
+    top_title = str(script_obj.get("top_title") or script_obj.get("topic_slug") or "SCIENCE EXPLAINED").strip()
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", script_obj.get("topic_slug", "stickman_edu")).strip("_")[:32] or "stickman_edu"
+    out_mp4 = os.path.join(OUT_DIR, f"{slug}_v{attempt_no}.mp4")
 
-    log(f"=== STEP 3: RENDERING 24FPS HIGH-DETAIL MULTI-VIEW REEL -> {out_mp4} ===")
-    log(f"Unique Scenes ({len(templates)}): {' -> '.join(templates)}")
+    log(f"=== STEP 3: RENDERING 24FPS EDUCATIONAL STICKMAN REEL (Attempt {attempt_no}) -> {out_mp4} ===")
+    log(f"Stickman Flow ({len(scene_types)}): {' -> '.join(scene_types)}")
 
     cmd = [
         "ffmpeg", "-y", "-v", "error",
@@ -1636,30 +1353,16 @@ def render_cutaway_reel(script_obj, voice_style, watermark):
         sc = scenes[s_idx]
         lt = max(0.0, gt - t0)
 
-        tmode = str(sc.get("theme_mode", "")).strip().lower()
-        if tmode not in ("danger", "safe", "blueprint"):
-            tmode = "danger" if s_idx in (0, 1, 7) else ("safe" if s_idx >= len(scenes) - 2 else "blueprint")
-
-        if s_idx in decoded_flow:
-            flist = decoded_flow[s_idx]
-            frame = flist[min(len(flist) - 1, int(lt * FPS))].convert("RGBA")
-        else:
-            frame = render_cutaway_diagram(
-                bgs[tmode],
-                templates[s_idx],
-                sc.get("callout_1", "PRIMARY CORE"),
-                sc.get("callout_2", "SAFETY LAYER"),
-                tmode, lt, sdur, gt, impact=impact_flags[s_idx]
-            )
-            draw_hud_header(
-                frame,
-                top_title,
-                sc.get("phase_tag", f"{s_idx+1:02d} ANALYSIS"),
-                sc.get("metric_value", "100%"),
-                sc.get("metric_label", "SYSTEM SPEC"),
-                tmode, lt, lip_env[fidx], s_idx, len(scenes)
+        tmode = str(sc.get("theme", "chalkboard")).strip().lower()
+        if tmode not in bgs:
+            tmode = "alert" if scene_types[s_idx] in ("hook_shocked", "myth_wrong", "danger_panic") else (
+                "eureka" if scene_types[s_idx] in ("brain_eureka", "shield_safe", "cta_subscribe") else "chalkboard"
             )
 
+        frame = render_stickman_edu_frame(
+            bgs[tmode], sc, scene_types[s_idx], top_title,
+            lt, sdur, gt, lip_env[fidx], s_idx, len(scenes), impact=impact_flags[s_idx]
+        )
         frame = Image.alpha_composite(frame, wm_layer)
 
         while sub_ptr < len(subs) and gt >= subs[sub_ptr][1]:
@@ -1678,8 +1381,179 @@ def render_cutaway_reel(script_obj, voice_style, watermark):
     if rc != 0:
         raise RuntimeError(f"FFmpeg encode failed (exit {rc})")
 
-    log(f"=== FINAL HIGH-DETAIL REEL READY: {out_mp4} ({os.path.getsize(out_mp4)/(1024*1024):.1f} MB, {total_dur:.1f}s) ===")
+    log(f"=== FINAL EDUCATIONAL STICKMAN REEL READY: {out_mp4} ({os.path.getsize(out_mp4)/(1024*1024):.1f} MB, {total_dur:.1f}s) ===")
     return out_mp4
+
+# ================= STEP 3.5: TELEGRAM BOT APPROVAL GATE (AUTO-UPLOAD ON TIMEOUT / REMAKE ON REJECT) =================
+
+def tg_notify(bot_token, chat_id, text):
+    if not (bot_token and chat_id):
+        return
+    try:
+        requests.post(
+            f"https://api.telegram.org/bot{bot_token}/sendMessage",
+            json={"chat_id": chat_id, "text": str(text)[:4000]},
+            timeout=20,
+        )
+    except Exception:
+        pass
+
+def request_telegram_approval(mp4_path, script_obj, timeout_sec=10, attempt_no=1, max_attempts=3):
+    bot_token = os.environ.get("TG_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TG_CHAT_ID", "").strip()
+    if not (bot_token and chat_id):
+        log("  -> TELEGRAM APPROVAL SKIPPED: TG_BOT_TOKEN or TG_CHAT_ID secret missing. Auto-approving...")
+        return "approve"
+
+    base = f"https://api.telegram.org/bot{bot_token}"
+    req_id = f"{int(time.time())}_{attempt_no}"
+
+    try:
+        requests.post(f"{base}/deleteWebhook", json={"drop_pending_updates": False}, timeout=15)
+    except Exception:
+        pass
+
+    offset = None
+    try:
+        r_old = requests.get(f"{base}/getUpdates", params={"offset": -1, "timeout": 0}, timeout=15)
+        if r_old.status_code == 200:
+            res_old = r_old.json().get("result", [])
+            if res_old:
+                offset = res_old[-1]["update_id"] + 1
+    except Exception as e:
+        log(f"  -> Telegram flush note: {e}")
+
+    yt_title = str(script_obj.get("yt_title") or script_obj.get("topic_slug") or "Science Short").strip()
+    ig_desc = str(script_obj.get("ig_caption") or "").strip()
+    tags = str(script_obj.get("hashtags") or "").strip()
+    full_desc = f"{ig_desc}\n\n{tags}".strip()
+
+    caption_text = (
+        f"🎬 APPROVAL NEEDED (Attempt {attempt_no}/{max_attempts})\n\n"
+        f"📌 Title:\n{yt_title}\n\n"
+        f"📝 Description:\n{full_desc}\n\n"
+        f"⏱️ {timeout_sec}s madhe reply nahi aala tar AUTO-UPLOAD hoil!"
+    )
+    if len(caption_text) > 1000:
+        caption_text = caption_text[:995] + "..."
+
+    reply_markup = {
+        "inline_keyboard": [[
+            {"text": "✅ Approve & Upload", "callback_data": f"approve:{req_id}"},
+            {"text": "❌ Reject & Remake", "callback_data": f"reject:{req_id}"},
+        ]]
+    }
+
+    log(f"=== STEP 3.5: SENDING VIDEO TO TELEGRAM FOR APPROVAL ({timeout_sec}s timer) ===")
+    msg_id = None
+    fsize_mb = os.path.getsize(mp4_path) / (1024 * 1024)
+    try:
+        if fsize_mb <= 48.0:
+            with open(mp4_path, "rb") as vf:
+                sr = requests.post(
+                    f"{base}/sendVideo",
+                    data={
+                        "chat_id": chat_id,
+                        "caption": caption_text,
+                        "supports_streaming": "true",
+                        "reply_markup": json.dumps(reply_markup),
+                    },
+                    files={"video": (os.path.basename(mp4_path), vf, "video/mp4")},
+                    timeout=180,
+                )
+        else:
+            sr = requests.post(
+                f"{base}/sendMessage",
+                json={"chat_id": chat_id, "text": f"(Video {fsize_mb:.1f} MB > 50MB TG limit)\n\n" + caption_text, "reply_markup": reply_markup},
+                timeout=30,
+            )
+
+        if sr.status_code == 200 and sr.json().get("ok"):
+            msg_id = sr.json()["result"]["message_id"]
+            log(f"  -> Sent to Telegram (msg_id={msg_id})! Waiting {timeout_sec}s for Approve / Reject...")
+        else:
+            log(f"  -> Telegram send error ({sr.status_code}): {sr.text[:250]}. Proceeding with auto-upload.")
+            return "approve"
+    except Exception as e:
+        log(f"  -> Telegram send exception: {e}. Proceeding with auto-upload.")
+        return "approve"
+
+    deadline = time.time() + max(1, int(timeout_sec))
+    decision = None
+
+    while time.time() < deadline:
+        rem = deadline - time.time()
+        if rem <= 0:
+            break
+        poll_t = min(2, max(1, int(math.ceil(rem))))
+        params = {"timeout": poll_t, "allowed_updates": json.dumps(["callback_query", "message"])}
+        if offset is not None:
+            params["offset"] = offset
+        try:
+            ur = requests.get(f"{base}/getUpdates", params=params, timeout=poll_t + 8)
+            if ur.status_code != 200:
+                time.sleep(0.5)
+                continue
+            for upd in ur.json().get("result", []):
+                offset = upd["update_id"] + 1
+
+                cq = upd.get("callback_query")
+                if cq:
+                    cdata = str(cq.get("data") or "")
+                    c_chat = str((cq.get("message") or {}).get("chat", {}).get("id", ""))
+                    if c_chat == str(chat_id) and cdata.endswith(f":{req_id}"):
+                        if cdata.startswith("approve:"):
+                            decision = "approve"
+                            ack = "✅ Approved! Uploading now..."
+                        elif cdata.startswith("reject:"):
+                            decision = "reject"
+                            ack = "❌ Rejected! Navin video banavtoy..."
+                        else:
+                            ack = "Received"
+                        try:
+                            requests.post(f"{base}/answerCallbackQuery", json={"callback_query_id": cq["id"], "text": ack}, timeout=10)
+                        except Exception:
+                            pass
+                        break
+
+                msg = upd.get("message")
+                if msg and str((msg.get("chat") or {}).get("id", "")) == str(chat_id):
+                    txt = str(msg.get("text") or "").strip().lower()
+                    if any(w in txt for w in ("reject", "no", "nahi", "nako", "remake", "cancel", "badal")):
+                        decision = "reject"
+                        break
+                    if any(w in txt for w in ("approve", "yes", "ok", "ho", "upload", "done")):
+                        decision = "approve"
+                        break
+        except Exception as e:
+            log(f"  -> Telegram poll note: {str(e)[:80]}")
+            time.sleep(0.5)
+
+        if decision:
+            break
+
+    if msg_id is not None:
+        try:
+            requests.post(
+                f"{base}/editMessageReplyMarkup",
+                json={"chat_id": chat_id, "message_id": msg_id, "reply_markup": {"inline_keyboard": []}},
+                timeout=10,
+            )
+        except Exception:
+            pass
+
+    if decision == "reject":
+        log("  -> TELEGRAM DECISION: REJECTED by user! Remaking a fresh new video...")
+        tg_notify(bot_token, chat_id, f"❌ Video rejected! Attempt {attempt_no + 1}/{max_attempts} — navin fresh video banavun pathavtoy...")
+        return "reject"
+    elif decision == "approve":
+        log("  -> TELEGRAM DECISION: APPROVED by user! Starting upload...")
+        tg_notify(bot_token, chat_id, "✅ Approved! Video upload chalu kelay...")
+        return "approve"
+    else:
+        log(f"  -> TELEGRAM TIMEOUT ({timeout_sec}s elapsed with no reply): AUTO-APPROVED! Starting upload...")
+        tg_notify(bot_token, chat_id, f"⏱️ {timeout_sec}s madhe reply aala nahi — AUTO-APPROVE karun video upload kartoy!")
+        return "approve"
 
 # ================= BEST VIRAL TIME SCHEDULER (IST) =================
 
@@ -1758,12 +1632,12 @@ def get_youtube_access_token():
 def upload_to_youtube(mp4_path, yt_title, ig_caption, hashtags, privacy="public", publish_at_ist=None):
     token = get_youtube_access_token()
     if not token:
-        return False
-    clean_t = (yt_title or "Engineering Mystery ⚙️").strip()
+        return None
+    clean_t = (yt_title or "Science Explained 🤯").strip()
     title = f"{clean_t[:88].strip()} #shorts" if "#shorts" not in clean_t.lower() else clean_t[:98]
     tags_line = hashtags if "#shorts" in hashtags.lower() else f"#shorts {hashtags}"
     desc = f"{ig_caption.strip()}\n\n{tags_line}".strip()
-    tag_list = [t.lstrip("#") for t in tags_line.split() if t.startswith("#")][:10] or ["shorts", "engineering", "science"]
+    tag_list = [t.lstrip("#") for t in tags_line.split() if t.startswith("#")][:10] or ["shorts", "science", "education"]
 
     status_obj = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
     sched_note = privacy
@@ -1773,7 +1647,7 @@ def upload_to_youtube(mp4_path, yt_title, ig_caption, hashtags, privacy="public"
             status_obj["publishAt"] = publish_at_ist.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             sched_note = f"scheduled {publish_at_ist.strftime('%d %b %I:%M %p IST')}"
 
-    meta = {"snippet": {"title": title, "description": desc, "tags": tag_list, "categoryId": "28"}, "status": status_obj}
+    meta = {"snippet": {"title": title, "description": desc, "tags": tag_list, "categoryId": "27"}, "status": status_obj}
     fsize = os.path.getsize(mp4_path)
     init_r = requests.post(
         "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
@@ -1788,7 +1662,7 @@ def upload_to_youtube(mp4_path, yt_title, ig_caption, hashtags, privacy="public"
     )
     if init_r.status_code not in (200, 201):
         log(f"  -> YOUTUBE INIT ERROR ({init_r.status_code}): {init_r.text[:250]}")
-        return False
+        return None
     with open(mp4_path, "rb") as fh:
         up_r = requests.put(
             init_r.headers.get("Location"),
@@ -1798,10 +1672,11 @@ def upload_to_youtube(mp4_path, yt_title, ig_caption, hashtags, privacy="public"
         )
     if up_r.status_code in (200, 201):
         j = up_r.json()
-        log(f"  -> YOUTUBE UPLOADED ({sched_note} | actual={j.get('status',{}).get('privacyStatus')}): https://youtube.com/shorts/{j.get('id','')}")
-        return True
+        yt_url = f"https://youtube.com/shorts/{j.get('id','')}"
+        log(f"  -> YOUTUBE UPLOADED ({sched_note} | actual={j.get('status',{}).get('privacyStatus')}): {yt_url}")
+        return yt_url
     log(f"  -> YOUTUBE UPLOAD ERROR ({up_r.status_code}): {up_r.text[:250]}")
-    return False
+    return None
 
 def host_temp_public_mp4(mp4_path):
     hosts = [
@@ -1817,23 +1692,17 @@ def host_temp_public_mp4(mp4_path):
                 r = requests.post(url, headers=UA_HEADERS, data=data, files={field: (os.path.basename(mp4_path), fh, "video/mp4")}, timeout=180)
             txt = (r.text or "").strip()
             if name in ("catbox", "litterbox", "0x0") and r.status_code == 200 and txt.startswith("https://"):
-                log(f"  -> Temp host ({name}) OK: {txt}")
                 return txt
             if name == "uguu" and r.status_code == 200 and txt.startswith("{"):
                 files_arr = r.json().get("files", [])
                 if files_arr and files_arr[0].get("url"):
-                    u = files_arr[0]["url"].replace("\\/", "/")
-                    log(f"  -> Temp host ({name}) OK: {u}")
-                    return u
+                    return files_arr[0]["url"].replace("\\/", "/")
             if name == "tmpfiles" and r.status_code == 200 and txt.startswith("{"):
                 raw_u = r.json().get("data", {}).get("url", "")
                 if raw_u:
-                    u = raw_u.replace("http://", "https://").replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
-                    log(f"  -> Temp host ({name}) OK: {u}")
-                    return u
-            log(f"  -> Temp host ({name}) HTTP {r.status_code}: {txt[:120]}")
-        except Exception as e:
-            log(f"  -> Temp host ({name}) note: {str(e)[:120]}")
+                    return raw_u.replace("http://", "https://").replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
+        except Exception:
+            pass
     return None
 
 def upload_to_instagram(mp4_path, ig_caption, hashtags):
@@ -1858,7 +1727,6 @@ def upload_to_instagram(mp4_path, ig_caption, hashtags):
         cj = cr.json()
         cid = cj["id"]
         up_uri = cj.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v22.0/{cid}"
-        log(f"  -> Instagram resumable container ({cid}). Uploading {fsize/(1024*1024):.1f} MB directly to Meta...")
         with open(mp4_path, "rb") as fh:
             ur = requests.post(
                 up_uri,
@@ -1867,10 +1735,7 @@ def upload_to_instagram(mp4_path, ig_caption, hashtags):
                 timeout=240,
             )
         if ur.status_code != 200:
-            log(f"  -> Direct Meta binary upload note ({ur.status_code}): {(ur.text or '')[:220]}")
             cid = None
-        else:
-            log("  -> Direct Meta upload complete! Processing Reel...")
     else:
         log(f"  -> Instagram resumable init note ({cr.status_code}): {cr_txt}")
         if any(k in cr_txt.lower() for k in ("oauthexception", "expired", "invalid oauth", "session has expired", "error validating access token", "api access blocked")):
@@ -1880,7 +1745,6 @@ def upload_to_instagram(mp4_path, ig_caption, hashtags):
     if not cid:
         pub_url = host_temp_public_mp4(mp4_path)
         if not pub_url:
-            log("  -> INSTAGRAM ERROR: All temp hosts failed.")
             return False
         cr2 = requests.post(
             f"{host}/{ig_id}/media",
@@ -1888,25 +1752,20 @@ def upload_to_instagram(mp4_path, ig_caption, hashtags):
             timeout=60,
         )
         if cr2.status_code != 200 or "id" not in cr2.json():
-            log(f"  -> INSTAGRAM CONTAINER ERROR ({cr2.status_code}): {cr2.text[:300]}")
             return False
         cid = cr2.json()["id"]
-        log(f"  -> Instagram URL container ({cid}). Processing...")
 
     status = "IN_PROGRESS"
     for _ in range(55):
         time.sleep(6)
         sr = requests.get(f"{host}/{cid}", params={"fields": "status_code,status", "access_token": token}, timeout=30)
         if sr.status_code == 200:
-            sj = sr.json()
-            status = sj.get("status_code", "")
+            status = sr.json().get("status_code", "")
             if status == "FINISHED":
                 break
             if status in ("ERROR", "EXPIRED"):
-                log(f"  -> INSTAGRAM PROCESSING FAILED: {sj}")
                 return False
     if status != "FINISHED":
-        log(f"  -> INSTAGRAM TIMEOUT: status={status}")
         return False
 
     pr = requests.post(f"{host}/{ig_id}/media_publish", data={"creation_id": cid, "access_token": token}, timeout=60)
@@ -1924,21 +1783,34 @@ def handle_auto_upload(mp4_path, script_obj, mode, upload_time_mode):
     want_yt = mode in ("youtube_public", "youtube_unlisted", "both_public", "both_yt_unlisted")
     want_ig = mode in ("instagram", "both_public", "both_yt_unlisted")
     yt_priv = "unlisted" if "unlisted" in mode else "public"
-    yt_t = script_obj.get("yt_title", "Engineering Mystery ⚙️ #shorts")
+    yt_t = script_obj.get("yt_title", "Science Explained 🤯 #shorts")
     ig_c = script_obj.get("ig_caption", yt_t)
-    tags = script_obj.get("hashtags", "#shorts #engineering #science #hindifacts")
+    tags = script_obj.get("hashtags", "#shorts #science #education #hindifacts")
+
+    bot_token = os.environ.get("TG_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TG_CHAT_ID", "").strip()
 
     if want_yt and not want_ig and yt_priv == "public" and target_ist is not None:
         if (target_ist - datetime.datetime.now(IST)).total_seconds() >= 1140:
-            upload_to_youtube(mp4_path, yt_t, ig_c, tags, privacy="public", publish_at_ist=target_ist)
+            yt_url = upload_to_youtube(mp4_path, yt_t, ig_c, tags, privacy="public", publish_at_ist=target_ist)
+            if yt_url:
+                tg_notify(bot_token, chat_id, f"🚀 YouTube Scheduled!\n{yt_url}")
             return
 
     if target_ist is not None:
         wait_until_viral_slot(target_ist)
+
+    results = []
     if want_yt:
-        upload_to_youtube(mp4_path, yt_t, ig_c, tags, privacy=yt_priv, publish_at_ist=None)
+        yt_url = upload_to_youtube(mp4_path, yt_t, ig_c, tags, privacy=yt_priv, publish_at_ist=None)
+        if yt_url:
+            results.append(f"▶️ YouTube: {yt_url}")
     if want_ig:
-        upload_to_instagram(mp4_path, ig_c, tags)
+        ig_ok = upload_to_instagram(mp4_path, ig_c, tags)
+        if ig_ok:
+            results.append("📸 Instagram Reel: Published!")
+    if results:
+        tg_notify(bot_token, chat_id, "🎉 Upload Complete!\n" + "\n".join(results))
 
 def main():
     is_sched = (os.environ.get("GITHUB_EVENT_NAME", "").strip() == "schedule")
@@ -1952,19 +1824,60 @@ def main():
         target_sec = int(float(os.environ.get("DURATION_SEC", "") or "120"))
     except Exception:
         target_sec = 120
+    try:
+        tg_timeout = int(float(os.environ.get("TG_APPROVAL_TIMEOUT", "") or "10"))
+    except Exception:
+        tg_timeout = 10
+    try:
+        max_regen = max(1, min(5, int(float(os.environ.get("MAX_REGEN_ATTEMPTS", "") or "3"))))
+    except Exception:
+        max_regen = 3
 
     hist = load_history()
-    script_obj = generate_viral_script(niche, custom_topic, hist.get("topics", []), target_sec=target_sec)
-    out_mp4 = render_cutaway_reel(script_obj, voice_style, watermark)
-    handle_auto_upload(out_mp4, script_obj, upload_mode, upload_time_mode)
+    avoid_topics = list(hist.get("topics", []))
 
-    slug = str(script_obj.get("topic_slug", "")).strip()
-    if slug and slug not in hist["topics"]:
-        hist["topics"].append(slug)
-        save_history(hist)
-        log(f"Saved '{slug}' to {HISTORY_FILE} (never repeats!).")
+    approved_mp4 = None
+    approved_script = None
+    for attempt in range(1, max_regen + 1):
+        topic_for_run = custom_topic if attempt == 1 else ""
+        script_obj = generate_viral_script(niche, topic_for_run, avoid_topics, target_sec=target_sec)
+        out_mp4 = render_stickman_edu_reel(script_obj, voice_style, watermark, attempt_no=attempt)
 
-    log("=== 100% ORIGINAL VOICE & MULTI-VIEW ENGINEERING AUTO-PILOT COMPLETE! ===")
+        decision = request_telegram_approval(
+            out_mp4, script_obj,
+            timeout_sec=tg_timeout,
+            attempt_no=attempt,
+            max_attempts=max_regen,
+        )
+        if decision == "approve":
+            approved_mp4 = out_mp4
+            approved_script = script_obj
+            break
+
+        rej_slug = str(script_obj.get("topic_slug", "")).strip()
+        if rej_slug and rej_slug not in avoid_topics:
+            avoid_topics.append(rej_slug)
+        try:
+            if os.path.isfile(out_mp4):
+                os.remove(out_mp4)
+        except Exception:
+            pass
+        if attempt == max_regen:
+            bot_token = os.environ.get("TG_BOT_TOKEN", "").strip()
+            chat_id = os.environ.get("TG_CHAT_ID", "").strip()
+            tg_notify(bot_token, chat_id, f"🛑 All {max_regen} videos rejected. Upload cancelled!")
+            log(f"=== ALL {max_regen} ATTEMPTS REJECTED BY USER. UPLOAD CANCELLED! ===")
+            return
+
+    if approved_mp4 and approved_script:
+        handle_auto_upload(approved_mp4, approved_script, upload_mode, upload_time_mode)
+        slug = str(approved_script.get("topic_slug", "")).strip()
+        if slug and slug not in hist["topics"]:
+            hist["topics"].append(slug)
+            save_history(hist)
+            log(f"Saved '{slug}' to {HISTORY_FILE} (never repeats!).")
+
+    log("=== 100% EDUCATIONAL STICKMAN + TELEGRAM APPROVAL AUTO-PILOT COMPLETE! ===")
 
 if __name__ == "__main__":
     main()
